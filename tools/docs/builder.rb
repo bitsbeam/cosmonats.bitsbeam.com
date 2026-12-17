@@ -10,8 +10,8 @@ module Docs
     GROUPS = {
       "Getting started" => %w[introduction installation quick-start],
       "Core concepts" => %w[jobs streams configuration],
-      "Advanced usage" => %w[cron priority-queues-and-lanes batches concurrency-limiting serializers error-handling
-                             middleware testing],
+      "Advanced usage" => %w[cron priority-queues-and-lanes batches chains concurrency-limiting serializers
+                             error-handling middleware testing],
       "Integrations" => %w[active-job sentry],
       "Operations" => %w[cli deployment monitoring examples upgrading]
     }.freeze
@@ -53,7 +53,8 @@ module Docs
         match = File.basename(path).match(/\A(\d+)-([\w-]+)\.md\z/)
         [Integer(match[1]), match[2], path] if match
       end
-      files.sort.map { |number, slug, path| build_page(number, slug, path) }
+      files.sort_by { |number, slug, _| [position_of(slug), number] }
+           .map { |number, slug, path| build_page(number, slug, path) }
     end
 
     def build_page(number, slug, path)
@@ -65,6 +66,10 @@ module Docs
       Page.new(file: File.basename(path), number: number, slug: slug,
                title: markdown[/^# (.+)$/, 1].to_s.strip, group: group_of(slug),
                body: body, headings: headings, description: description_of(markdown))
+    end
+
+    def position_of(slug)
+      GROUPS.values.flatten.index(slug) || GROUPS.values.flatten.size
     end
 
     def group_of(slug)
