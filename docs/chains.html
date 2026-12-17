@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chains — Cosmonats docs</title>
+  <meta name="description" content="A chain runs groups of jobs in order. Each group is called a link. A link starts only after every job in the link before it has finished, including any jobs they fan out. While a c">
+  <meta name="theme-color" content="#060913">
+  <link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="../assets/application.css">
+  <script src="../assets/application.js" defer></script>
+</head>
+<body class="docs-page">
+  <canvas class="starfield" data-starfield data-density="0.5" data-parallax="0.15" data-shooting-stars="false" aria-hidden="true"></canvas>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+
+  <header class="site-nav">
+    <div class="brand">
+      <a class="brand__home" href="../index.html" aria-label="Cosmonats home">
+        <img class="brand__logo" src="../assets/img/logo.svg" alt="" width="38" height="38">
+        <span class="brand__name">cosmonats</span>
+      </a>
+      <span class="brand__by">by <a href="https://bitsbeam.com/">bitsbeam</a></span>
+    </div>
+    <nav class="site-nav__links" aria-label="Primary">
+      <a class="is-active" href="introduction.html" aria-current="page">docs</a>
+      <a href="../index.html#blog">blog</a>
+      <a class="pill-link" href="https://github.com/bitsbeam/cosmonats">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <div class="docs">
+    <details class="docs-nav" open data-docs-nav>
+      <summary class="docs-nav__toggle"><span class="eyebrow">Docs</span> <span class="docs-nav__current">Chains</span></summary>
+      <nav aria-label="Documentation">
+        <p class="docs-nav__version mono">cosmonats v0.11.0</p>
+        <p class="docs-nav__group">Getting started</p>
+        <ul class="docs-nav__list">
+          <li><a href="introduction.html">Introduction</a></li>
+          <li><a href="installation.html">Installation</a></li>
+          <li><a href="quick-start.html">Quick start</a></li>
+        </ul>
+        <p class="docs-nav__group">Core concepts</p>
+        <ul class="docs-nav__list">
+          <li><a href="jobs.html">Jobs</a></li>
+          <li><a href="streams.html">Streams</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+        <p class="docs-nav__group">Advanced usage</p>
+        <ul class="docs-nav__list">
+          <li><a href="cron.html">Cron</a></li>
+          <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
+          <li><a href="batches.html">Batches</a></li>
+          <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
+          <li><a href="serializers.html">Custom serializers</a></li>
+          <li><a href="error-handling.html">Error handling</a></li>
+          <li><a href="middleware.html">Middleware</a></li>
+          <li><a href="testing.html">Testing</a></li>
+        </ul>
+        <p class="docs-nav__group">Integrations</p>
+        <ul class="docs-nav__list">
+          <li><a href="active-job.html">Active Job</a></li>
+          <li><a href="sentry.html">Sentry</a></li>
+        </ul>
+        <p class="docs-nav__group">Operations</p>
+        <ul class="docs-nav__list">
+          <li><a href="cli.html">CLI</a></li>
+          <li><a href="deployment.html">Deployment</a></li>
+          <li><a href="monitoring.html">Monitoring</a></li>
+          <li><a href="examples.html">Examples</a></li>
+          <li><a href="upgrading.html">Upgrading</a></li>
+        </ul>
+        <p class="docs-nav__group">More</p>
+        <ul class="docs-nav__list">
+          <li><a href="chains.html" class="is-active" aria-current="page">Chains</a></li>
+        </ul>
+      </nav>
+    </details>
+
+    <main class="docs-main">
+      <header class="docs-header">
+        <span class="eyebrow eyebrow--orange">More</span>
+        <h1 class="docs-title">Chains</h1>
+      </header>
+
+      <article class="post-body docs-body">
+
+<p>A chain runs groups of jobs in order. Each group is called a link. A link starts only after every job in the link
+before it has finished, including any jobs they <a href="batches.html#fanning-out-from-a-job-fan_out">fan out</a>. While a chain
+waits for a link, it doesn’t hold a worker thread.</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="class MonthlyReportJob
+  include Cosmo::Chain
+
+  def perform(month)
+    Account.active.find_each do |account|
+      chain(key: account.id, description: &quot;Report for #{account.name}&quot;)
+        .link(ImportOrdersJob, account.id, month)
+        .link(CalculateTotalsJob, account.id, month)
+        .link([RenderPdfJob, account.id], [ExportCsvJob, account.id])
+        .on(:complete, ReportDone, account_id: account.id)
+    end
+  end
+end
+
+MonthlyReportJob.perform_async(&quot;2026-11&quot;)"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">class</span> <span class="tok-c">MonthlyReportJob</span>
+  <span class="tok-k">include</span> <span class="tok-c">Cosmo</span>::<span class="tok-c">Chain</span>
+
+  <span class="tok-k">def</span> <span class="tok-m">perform</span>(month)
+    <span class="tok-c">Account</span>.<span class="tok-m">active</span>.<span class="tok-m">find_each</span> <span class="tok-k">do</span> |account|
+      chain(<span class="tok-s">key: </span>account.<span class="tok-m">id</span>, <span class="tok-s">description: </span><span class="tok-l">&quot;Report for </span><span class="tok-l">#{</span>account.<span class="tok-m">name</span><span class="tok-l">}</span><span class="tok-l">&quot;</span>)
+        .<span class="tok-m">link</span>(<span class="tok-c">ImportOrdersJob</span>, account.<span class="tok-m">id</span>, month)
+        .<span class="tok-m">link</span>(<span class="tok-c">CalculateTotalsJob</span>, account.<span class="tok-m">id</span>, month)
+        .<span class="tok-m">link</span>([<span class="tok-c">RenderPdfJob</span>, account.<span class="tok-m">id</span>], [<span class="tok-c">ExportCsvJob</span>, account.<span class="tok-m">id</span>])
+        .<span class="tok-m">on</span>(<span class="tok-s">:complete</span>, <span class="tok-c">ReportDone</span>, <span class="tok-s">account_id: </span>account.<span class="tok-m">id</span>)
+    <span class="tok-k">end</span>
+  <span class="tok-k">end</span>
+<span class="tok-k">end</span>
+
+<span class="tok-c">MonthlyReportJob</span>.<span class="tok-m">perform_async</span>(<span class="tok-l">&quot;2026-11&quot;</span>)</code></pre>
+</figure>
+
+<p>This job starts one chain per account. Each chain imports the account’s orders, then calculates its totals, then
+renders a PDF and exports a CSV at the same time.</p>
+
+<p>You can also pass all the links at once, as a list:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="def perform(id)
+  chain [ImportOrdersJob, id], [CalculateTotalsJob, id], [[RenderPdfJob, id], [ExportCsvJob, id]]
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">def</span> <span class="tok-m">perform</span>(id)
+  chain [<span class="tok-c">ImportOrdersJob</span>, id], [<span class="tok-c">CalculateTotalsJob</span>, id], [[<span class="tok-c">RenderPdfJob</span>, id], [<span class="tok-c">ExportCsvJob</span>, id]]
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<h2 id="how-a-job-starts-a-chain"><a class="docs-anchor" href="#how-a-job-starts-a-chain" aria-hidden="true" tabindex="-1">#</a>How a job starts a chain</h2>
+
+<p>Add <code class="inline">include Cosmo::Chain</code> to the job. This also includes <code class="inline">Cosmo::Job</code>, and it gives the job a <code class="inline">chain</code> method.</p>
+
+<p>Calling <code class="inline">chain</code> doesn’t enqueue anything yet. It only writes the chain down. When <code class="inline">perform</code> finishes, Cosmo starts every
+chain the job wrote down. If <code class="inline">perform</code> raises an error, no chain starts. The retry runs <code class="inline">perform</code> again and writes the
+chains down again.</p>
+
+<p>After that, <code class="inline">perform</code> never runs again for these chains. Cosmo moves each chain from link to link by itself.</p>
+
+<p>A chain needs workers to wait between links, so <code class="inline">perform_sync</code> raises an error for a job that calls <code class="inline">chain</code>.</p>
+
+<h2 id="links"><a class="docs-anchor" href="#links" aria-hidden="true" tabindex="-1">#</a>Links</h2>
+
+<p>A link is one job, or several jobs that run at the same time:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="chain.link(ImportOrdersJob, id)                         # one job
+chain.link([RenderPdfJob, id], [ExportCsvJob, id])      # two jobs at the same time
+chain.link(ImportOrdersJob.set(stream: :imports), id)   # a job with options"><span data-copy-label>copy</span></button></figcaption>
+<pre><code>chain.<span class="tok-m">link</span>(<span class="tok-c">ImportOrdersJob</span>, id)                         <span class="tok-cm"># one job</span>
+chain.<span class="tok-m">link</span>([<span class="tok-c">RenderPdfJob</span>, id], [<span class="tok-c">ExportCsvJob</span>, id])      <span class="tok-cm"># two jobs at the same time</span>
+chain.<span class="tok-m">link</span>(<span class="tok-c">ImportOrdersJob</span>.<span class="tok-m">set</span>(<span class="tok-s">stream: :imports</span>), id)   <span class="tok-cm"># a job with options</span></code></pre>
+</figure>
+
+<p>Each link gets a name, which you see in the web UI. By default it’s the first job’s class name, without <code class="inline">Job</code>:
+<code class="inline">ImportOrdersJob</code> becomes <code class="inline">import_orders</code>. To pick the name yourself, pass it first:
+<code class="inline">link(:import, ImportOrdersJob, id)</code>.</p>
+
+<p>A link is done when all of its jobs have finished, and all the jobs they fanned out too. If one of those jobs fails for
+good (it’s dead-lettered or dropped), the chain stops. The links after it never run.</p>
+
+<p>A link can list at most 100 jobs, because Cosmo stores every listed job when the chain is written down. If a link
+needs more jobs, list one job that enqueues the rest with <code class="inline">fan_out</code>. The link still waits for all of them.</p>
+
+<h2 id="keys"><a class="docs-anchor" href="#keys" aria-hidden="true" tabindex="-1">#</a>Keys</h2>
+
+<p>Each chain has a key. If you don’t pass one, Cosmo numbers a job’s chains in the order <code class="inline">perform</code> creates them: 1, 2, 3.</p>
+
+<p>When <code class="inline">perform</code> loops over data that can change, such as a list of accounts, pass your own key, for example
+<code class="inline">key: account.id</code>. If the job is retried, each chain then matches the one it already started. With numbers, a new or
+removed account would shift them, so a retry could start a chain twice or skip one.</p>
+
+<h2 id="when-the-chain-is-done"><a class="docs-anchor" href="#when-the-chain-is-done" aria-hidden="true" tabindex="-1">#</a>When the chain is done</h2>
+
+<p>Add callbacks with <code class="inline">on</code>, the same way as for a <a href="batches.html">batch</a>. The callback is a class with an <code class="inline">on_complete</code> or
+<code class="inline">on_success</code> method that takes <code class="inline">(status, options)</code>:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="class ReportDone
+  def on_complete(status, options)
+    ReportMailer.finished(options[:account_id], status[:failed].zero?).deliver_later
+  end
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">class</span> <span class="tok-c">ReportDone</span>
+  <span class="tok-k">def</span> <span class="tok-m">on_complete</span>(status, options)
+    <span class="tok-c">ReportMailer</span>.<span class="tok-m">finished</span>(options[<span class="tok-s">:account_id</span>], status[<span class="tok-s">:failed</span>].<span class="tok-m">zero?</span>).<span class="tok-m">deliver_later</span>
+  <span class="tok-k">end</span>
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<ul>
+  <li><code class="inline">on(:complete, ...)</code> runs when the chain ends, whether it finished or stopped after a failed link.</li>
+  <li><code class="inline">on(:success, ...)</code> runs only when every link finished without failures.</li>
+  <li><code class="inline">status[:total]</code> is the number of links that ran. <code class="inline">status[:failed]</code> is 1 if a link failed, and 0 otherwise.</li>
+</ul>
+
+<h2 id="why-not-call-the-next-job-yourself"><a class="docs-anchor" href="#why-not-call-the-next-job-yourself" aria-hidden="true" tabindex="-1">#</a>Why not call the next job yourself?</h2>
+
+<p>For a chain of single jobs, each job could simply call the next one with <code class="inline">perform_async</code> as its last line. A chain
+does more than that:</p>
+
+<ol>
+  <li><strong>Fan-out.</strong> A job that fans out finishes as soon as it has enqueued its jobs. If it calls the next step at its
+end, that step starts while the fanned-out jobs are still running. A chain waits for the whole link, fanned-out
+jobs included.</li>
+  <li><strong>Jobs at the same time.</strong> When two jobs run in parallel, neither knows when the other is done, so neither can start
+the next step. A link waits for all of its jobs.</li>
+  <li><strong>Independent jobs.</strong> A job that calls the next one always starts it, so you can’t reuse that job anywhere else.
+In a chain the jobs don’t know about each other, and the order is written in one place.</li>
+  <li><strong>Failures.</strong> A failed link stops the chain, and the chain’s callback reports it. A job that calls the next one has
+to decide by itself what a failure means. And if it fails after the call, its retry enqueues the next job a second
+time.</li>
+  <li><strong>Overview.</strong> The web UI shows a chain as one run, with the state of each link, and you get one callback when it’s
+done.</li>
+</ol>
+
+<p>For single jobs that don’t fan out, a chain is mostly a convenience (points 3 to 5). It really pays off when a link
+fans out or has several jobs.</p>
+
+<h2 id="how-it-works"><a class="docs-anchor" href="#how-it-works" aria-hidden="true" tabindex="-1">#</a>How it works</h2>
+
+<p>A chain is made of <a href="batches.html">batches</a>, so you can follow it on the web UI’s <strong>Batches</strong> page. For the
+<code class="inline">MonthlyReportJob</code> above, with accounts 42 and 43, the batches look like this:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">text</span><button class="copy-btn" type="button" data-copy="7f3a9c2e01b4d856                                MonthlyReportJob
+├── 7f3a9c2e01b4d856.42                         the chain for account 42
+│   ├── 7f3a9c2e01b4d856.42.import_orders       its first link
+│   ├── 7f3a9c2e01b4d856.42.calculate_totals    its second link
+│   └── 7f3a9c2e01b4d856.42.render_pdf          its third link
+└── 7f3a9c2e01b4d856.43                         the chain for account 43
+    └── ..."><span data-copy-label>copy</span></button></figcaption>
+<pre><code>7f3a9c2e01b4d856                                MonthlyReportJob
+├── 7f3a9c2e01b4d856.42                         the chain for account 42
+│   ├── 7f3a9c2e01b4d856.42.import_orders       its first link
+│   ├── 7f3a9c2e01b4d856.42.calculate_totals    its second link
+│   └── 7f3a9c2e01b4d856.42.render_pdf          its third link
+└── 7f3a9c2e01b4d856.43                         the chain for account 43
+    └── ...</code></pre>
+</figure>
+
+<p>The top batch belongs to the job. Its id is the start of the job’s jid. Each chain is a batch inside it, named after
+the chain’s key. Each link is a batch inside its chain, named after the link.</p>
+
+<p>Step by step:</p>
+
+<ol>
+  <li><code class="inline">perform</code> finishes. Cosmo creates the job’s batch and one batch for each chain.</li>
+  <li>Cosmo starts the first link of each chain: it creates the link’s batch and enqueues the link’s jobs.</li>
+  <li>When all the jobs in a link are done, Cosmo starts the next link.</li>
+  <li>After the last link, or after a link with a failed job, the chain is done and its callbacks run.</li>
+</ol>
+
+<p>A few things follow from this:</p>
+
+<ul>
+  <li>If the job itself is in a batch, the job’s batch sits inside it. That outer batch finishes only after all the job’s
+chains are done.</li>
+  <li>Don’t call <code class="inline">fan_out</code> in a job that starts chains. Both would use the job’s batch.</li>
+  <li>A link’s jobs get fixed jids, so a retry never enqueues them twice.</li>
+  <li>A run’s page in the web UI lists every link with its state: done, failed, running, waiting or skipped.</li>
+</ul>
+      </article>
+
+      <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/22-chains.md">Edit this page on GitHub ↗</a></p>
+
+      <nav class="post-pager docs-pager" aria-label="Previous and next page">
+        <a class="pager-card" href="upgrading.html">
+          <span class="pager-card__label">← Previous</span>
+          <span class="pager-card__title">Upgrading</span>
+        </a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <p class="docs-nav__group">On this page</p>
+      <ul class="docs-toc__list">
+        <li><a href="#how-a-job-starts-a-chain">How a job starts a chain</a></li>
+        <li><a href="#links">Links</a></li>
+        <li><a href="#keys">Keys</a></li>
+        <li><a href="#when-the-chain-is-done">When the chain is done</a></li>
+        <li><a href="#why-not-call-the-next-job-yourself">Why not call the next job yourself?</a></li>
+        <li><a href="#how-it-works">How it works</a></li>
+      </ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <span>© 2026 <a href="https://bitsbeam.com">bitsbeam</a> · cosmonats is MIT licensed</span>
+    <nav class="site-footer__links" aria-label="Footer">
+      <a href="https://github.com/bitsbeam/cosmonats">GitHub</a>
+      <a href="https://rubygems.org/gems/cosmonats">RubyGems</a>
+      <a href="../index.html">Home</a>
+    </nav>
+  </footer>
+</body>
+</html>

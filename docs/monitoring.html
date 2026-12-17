@@ -37,7 +37,7 @@
     <details class="docs-nav" open data-docs-nav>
       <summary class="docs-nav__toggle"><span class="eyebrow">Docs</span> <span class="docs-nav__current">Monitoring</span></summary>
       <nav aria-label="Documentation">
-        <p class="docs-nav__version mono">cosmonats v0.10.0</p>
+        <p class="docs-nav__version mono">cosmonats v0.11.0</p>
         <p class="docs-nav__group">Getting started</p>
         <ul class="docs-nav__list">
           <li><a href="introduction.html">Introduction</a></li>
@@ -73,6 +73,10 @@
           <li><a href="monitoring.html" class="is-active" aria-current="page">Monitoring</a></li>
           <li><a href="examples.html">Examples</a></li>
           <li><a href="upgrading.html">Upgrading</a></li>
+        </ul>
+        <p class="docs-nav__group">More</p>
+        <ul class="docs-nav__list">
+          <li><a href="chains.html">Chains</a></li>
         </ul>
       </nav>
     </details>
@@ -141,8 +145,9 @@ end"><span data-copy-label>copy</span></button></figcaption>
 
 <h2 id="batch-id-links"><a class="docs-anchor" href="#batch-id-links" aria-hidden="true" tabindex="-1">#</a>Batch ID links</h2>
 
-<p><code class="inline">config.web.bid_link</code> does the same for batch IDs on the Batches page: a URL template with <code class="inline">%{bid}</code>
-and <code class="inline">%{parent_id}</code>, or a callable given <code class="inline">:bid</code>, <code class="inline">:parent_id</code> and <code class="inline">:description</code>.</p>
+<p><code class="inline">config.web.bid_link</code> does the same for batch IDs on the Batches pages: a URL template with <code class="inline">%{bid}</code>
+and <code class="inline">%{parent_id}</code>, or a callable given <code class="inline">:bid</code>, <code class="inline">:parent_id</code> and <code class="inline">:description</code>. The link shows as ↗ next to the
+batch’s name, which itself opens the batch’s own page.</p>
 
 <h2 id="refreshing"><a class="docs-anchor" href="#refreshing" aria-hidden="true" tabindex="-1">#</a>Refreshing</h2>
 
