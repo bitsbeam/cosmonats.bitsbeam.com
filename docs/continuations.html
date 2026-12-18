@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Continuations — Cosmonats docs</title>
+  <meta name="description" content="A continuation lets a long job stop partway and later pick up where it stopped. When a worker shuts down or goes quiet, for example during a deploy, the job doesn&#39;t have to start o">
+  <meta name="theme-color" content="#060913">
+  <link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="../assets/application.css">
+  <script src="../assets/application.js" defer></script>
+</head>
+<body class="docs-page">
+  <canvas class="starfield" data-starfield data-density="0.5" data-parallax="0.15" data-shooting-stars="false" aria-hidden="true"></canvas>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+
+  <header class="site-nav">
+    <div class="brand">
+      <a class="brand__home" href="../index.html" aria-label="Cosmonats home">
+        <img class="brand__logo" src="../assets/img/logo.svg" alt="" width="38" height="38">
+        <span class="brand__name">cosmonats</span>
+      </a>
+      <span class="brand__by">by <a href="https://bitsbeam.com/">bitsbeam</a></span>
+    </div>
+    <nav class="site-nav__links" aria-label="Primary">
+      <a class="is-active" href="introduction.html" aria-current="page">docs</a>
+      <a href="../index.html#blog">blog</a>
+      <a class="pill-link" href="https://github.com/bitsbeam/cosmonats">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <div class="docs">
+    <details class="docs-nav" open data-docs-nav>
+      <summary class="docs-nav__toggle"><span class="eyebrow">Docs</span> <span class="docs-nav__current">Continuations</span></summary>
+      <nav aria-label="Documentation">
+        <p class="docs-nav__version mono">cosmonats v0.11.0</p>
+        <p class="docs-nav__group">Getting started</p>
+        <ul class="docs-nav__list">
+          <li><a href="introduction.html">Introduction</a></li>
+          <li><a href="installation.html">Installation</a></li>
+          <li><a href="quick-start.html">Quick start</a></li>
+        </ul>
+        <p class="docs-nav__group">Core concepts</p>
+        <ul class="docs-nav__list">
+          <li><a href="jobs.html">Jobs</a></li>
+          <li><a href="streams.html">Streams</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+        <p class="docs-nav__group">Advanced usage</p>
+        <ul class="docs-nav__list">
+          <li><a href="cron.html">Cron</a></li>
+          <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
+          <li><a href="batches.html">Batches</a></li>
+          <li><a href="chains.html">Chains</a></li>
+          <li><a href="continuations.html" class="is-active" aria-current="page">Continuations</a></li>
+          <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
+          <li><a href="serializers.html">Custom serializers</a></li>
+          <li><a href="error-handling.html">Error handling</a></li>
+          <li><a href="middleware.html">Middleware</a></li>
+          <li><a href="testing.html">Testing</a></li>
+        </ul>
+        <p class="docs-nav__group">Integrations</p>
+        <ul class="docs-nav__list">
+          <li><a href="active-job.html">Active Job</a></li>
+          <li><a href="sentry.html">Sentry</a></li>
+        </ul>
+        <p class="docs-nav__group">Operations</p>
+        <ul class="docs-nav__list">
+          <li><a href="cli.html">CLI</a></li>
+          <li><a href="deployment.html">Deployment</a></li>
+          <li><a href="monitoring.html">Monitoring</a></li>
+          <li><a href="examples.html">Examples</a></li>
+          <li><a href="upgrading.html">Upgrading</a></li>
+        </ul>
+      </nav>
+    </details>
+
+    <main class="docs-main">
+      <header class="docs-header">
+        <span class="eyebrow eyebrow--orange">Advanced usage</span>
+        <h1 class="docs-title">Continuations</h1>
+      </header>
+
+      <article class="post-body docs-body">
+
+<p>A continuation lets a long job stop partway and later pick up where it stopped. When a worker shuts down or goes
+quiet, for example during a deploy, the job doesn’t have to start over or hold up the deploy. It saves how far it got,
+and another worker resumes it as the same job, with the same jid, in the same batch.</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="class ImportOrdersJob
+  include Cosmo::Job
+  include Cosmo::Continuable
+
+  def perform(account_id)
+    @account = Account.find(account_id)
+
+    step :download
+    step :import, start: 0
+    step :notify
+  end
+
+  def download
+    @account.download_files
+  end
+
+  def import(step)
+    @account.orders.where(&quot;id &gt; ?&quot;, step.cursor).order(:id).each do |order|
+      order.import!
+      step.set!(order.id)
+    end
+  end
+
+  def notify
+    ImportMailer.finished(@account).deliver_later
+  end
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">class</span> <span class="tok-c">ImportOrdersJob</span>
+  <span class="tok-k">include</span> <span class="tok-c">Cosmo</span>::<span class="tok-c">Job</span>
+  <span class="tok-k">include</span> <span class="tok-c">Cosmo</span>::<span class="tok-c">Continuable</span>
+
+  <span class="tok-k">def</span> <span class="tok-m">perform</span>(account_id)
+    @account = <span class="tok-c">Account</span>.<span class="tok-m">find</span>(account_id)
+
+    step <span class="tok-s">:download</span>
+    step <span class="tok-s">:import</span>, <span class="tok-s">start: </span><span class="tok-l">0</span>
+    step <span class="tok-s">:notify</span>
+  <span class="tok-k">end</span>
+
+  <span class="tok-k">def</span> <span class="tok-m">download</span>
+    @account.<span class="tok-m">download_files</span>
+  <span class="tok-k">end</span>
+
+  <span class="tok-k">def</span> <span class="tok-m">import</span>(step)
+    @account.<span class="tok-m">orders</span>.<span class="tok-m">where</span>(<span class="tok-l">&quot;id &gt; ?&quot;</span>, step.<span class="tok-m">cursor</span>).<span class="tok-m">order</span>(<span class="tok-s">:id</span>).<span class="tok-m">each</span> <span class="tok-k">do</span> |order|
+      order.<span class="tok-m">import!</span>
+      step.<span class="tok-m">set!</span>(order.<span class="tok-m">id</span>)
+    <span class="tok-k">end</span>
+  <span class="tok-k">end</span>
+
+  <span class="tok-k">def</span> <span class="tok-m">notify</span>
+    <span class="tok-c">ImportMailer</span>.<span class="tok-m">finished</span>(@account).<span class="tok-m">deliver_later</span>
+  <span class="tok-k">end</span>
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<p>This job downloads files, imports orders one by one, then sends a notification. If the worker stops in the middle of
+the import, the job resumes at the next order. The download doesn’t run again.</p>
+
+<h2 id="steps"><a class="docs-anchor" href="#steps" aria-hidden="true" tabindex="-1">#</a>Steps</h2>
+
+<p>Add <code class="inline">include Cosmo::Continuable</code> to a job, next to <code class="inline">include Cosmo::Job</code>. It gives the job a <code class="inline">step</code> method.</p>
+
+<p><code class="inline">perform</code> is split into steps. Each step has a name, unique within the job. When the job resumes, the steps it
+finished are skipped, and the step it stopped in runs again from where it got to.</p>
+
+<p><code class="inline">step</code> takes:</p>
+
+<ul>
+  <li><code class="inline">name</code>, a symbol unique within the job. It names the step in the job’s saved progress.</li>
+  <li><code class="inline">start:</code>, optional, the step’s first cursor (see <a href="#cursors">Cursors</a>). It’s <code class="inline">nil</code> by default.</li>
+  <li>a block, optional. Without one, the step calls the job’s method with the same name.</li>
+</ul>
+
+<p>A step’s method takes no argument, or one: the step, to read and save its cursor. A method that takes more raises
+<code class="inline">Cosmo::ArgumentError</code>:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="def perform(account_id)
+  @account = Account.find(account_id)
+
+  step :download            # calls download
+  step :import, start: 0    # calls import(step), step.cursor starts at 0
+end
+
+def download
+  @account.download_files
+end
+
+def import(step)
+  @account.orders.where(&quot;id &gt; ?&quot;, step.cursor).order(:id).each do |order|
+    order.import!
+    step.set!(order.id)
+  end
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">def</span> <span class="tok-m">perform</span>(account_id)
+  @account = <span class="tok-c">Account</span>.<span class="tok-m">find</span>(account_id)
+
+  step <span class="tok-s">:download</span>            <span class="tok-cm"># calls download</span>
+  step <span class="tok-s">:import</span>, <span class="tok-s">start: </span><span class="tok-l">0</span>    <span class="tok-cm"># calls import(step), step.cursor starts at 0</span>
+<span class="tok-k">end</span>
+
+<span class="tok-k">def</span> <span class="tok-m">download</span>
+  @account.<span class="tok-m">download_files</span>
+<span class="tok-k">end</span>
+
+<span class="tok-k">def</span> <span class="tok-m">import</span>(step)
+  @account.<span class="tok-m">orders</span>.<span class="tok-m">where</span>(<span class="tok-l">&quot;id &gt; ?&quot;</span>, step.<span class="tok-m">cursor</span>).<span class="tok-m">order</span>(<span class="tok-s">:id</span>).<span class="tok-m">each</span> <span class="tok-k">do</span> |order|
+    order.<span class="tok-m">import!</span>
+    step.<span class="tok-m">set!</span>(order.<span class="tok-m">id</span>)
+  <span class="tok-k">end</span>
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<p>A block works the same way: it can ignore the step, or take it as its argument. The block runs inside <code class="inline">perform</code>, so it
+can use <code class="inline">perform</code>’s arguments directly:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="def perform(account_id)
+  account = Account.find(account_id)
+
+  step(:download) { account.download_files }
+
+  step :import, start: 0 do |step|
+    account.orders.where(&quot;id &gt; ?&quot;, step.cursor).order(:id).each do |order|
+      order.import!
+      step.set!(order.id)
+    end
+  end
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">def</span> <span class="tok-m">perform</span>(account_id)
+  account = <span class="tok-c">Account</span>.<span class="tok-m">find</span>(account_id)
+
+  step(<span class="tok-s">:download</span>) { account.<span class="tok-m">download_files</span> }
+
+  step <span class="tok-s">:import</span>, <span class="tok-s">start: </span><span class="tok-l">0</span> <span class="tok-k">do</span> |step|
+    account.<span class="tok-m">orders</span>.<span class="tok-m">where</span>(<span class="tok-l">&quot;id &gt; ?&quot;</span>, step.<span class="tok-m">cursor</span>).<span class="tok-m">order</span>(<span class="tok-s">:id</span>).<span class="tok-m">each</span> <span class="tok-k">do</span> |order|
+      order.<span class="tok-m">import!</span>
+      step.<span class="tok-m">set!</span>(order.<span class="tok-m">id</span>)
+    <span class="tok-k">end</span>
+  <span class="tok-k">end</span>
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<p>Steps run in the order <code class="inline">perform</code> reaches them. If you change a job’s steps while some of its jobs are waiting to
+resume, a resumed job that meets a step other than the one it stopped in raises <code class="inline">Cosmo::InvalidStepError</code>.</p>
+
+<h2 id="cursors"><a class="docs-anchor" href="#cursors" aria-hidden="true" tabindex="-1">#</a>Cursors</h2>
+
+<p>A step that walks through a list keeps a cursor: how far it got. The step given to a step’s method or block has these
+methods:</p>
+
+<ul>
+  <li><code class="inline">step.cursor</code> is where the step got to: its <code class="inline">start:</code> value at first, then the last value given to <code class="inline">set!</code>.</li>
+  <li><code class="inline">step.set!(value)</code> saves a new cursor, such as the id of the last record done.</li>
+  <li><code class="inline">step.advance!</code> moves the cursor one further (<code class="inline">cursor + 1</code>), and <code class="inline">step.advance!(from: id)</code> sets it one past <code class="inline">id</code>.</li>
+  <li><code class="inline">step.checkpoint!</code> gives the job a chance to stop, without moving the cursor.</li>
+  <li><code class="inline">step.resumed?</code> is true when an earlier run stopped in this step.</li>
+</ul>
+
+<p>The cursor travels in the job’s message as JSON, so it must be a JSON value: a number, a string, an array or a hash.
+A symbol or a time comes back as a string.</p>
+
+<h2 id="when-a-job-stops"><a class="docs-anchor" href="#when-a-job-stops" aria-hidden="true" tabindex="-1">#</a>When a job stops</h2>
+
+<p>A job stops only at a checkpoint, and only while its worker is shutting down or quiet (<code class="inline">TSTP</code> or <code class="inline">USR1</code>, see
+<a href="cli.html">CLI</a>). The checkpoints are:</p>
+
+<ul>
+  <li>before each step except the first,</li>
+  <li><code class="inline">set!</code>, <code class="inline">advance!</code> and <code class="inline">checkpoint!</code>.</li>
+</ul>
+
+<p>At a checkpoint the run ends quietly. Cosmo publishes the job again with its progress, and another worker resumes it
+right away. A job that never reaches a checkpoint runs to the end, or until the shutdown times out.</p>
+
+<p>There is no time budget: a job running on a busy worker isn’t stopped just because it has run for a long time.</p>
+
+<p>When a job stops, nothing after the checkpoint runs. Not the rest of the step, not the next steps, and not the code
+after the last step. If something has to happen after all the steps, put it in the last step.</p>
+
+<p><code class="inline">ensure</code> blocks still run, so your cleanup code works as usual.</p>
+
+<p>Your <code class="inline">rescue</code> can’t catch the stop, not even <code class="inline">rescue Exception</code>. Cosmo stops the job with Ruby’s <code class="inline">throw</code>, and <code class="inline">rescue</code>
+never sees a <code class="inline">throw</code>. So it’s fine to rescue errors inside a step:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="def import(step)
+  @account.orders.where(&quot;id &gt; ?&quot;, step.cursor).order(:id).each do |order|
+    order.import!
+    step.set!(order.id)
+  rescue ImportError =&gt; e
+    logger.warn(e.message)    # doesn't catch the stop
+  end
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">def</span> <span class="tok-m">import</span>(step)
+  @account.<span class="tok-m">orders</span>.<span class="tok-m">where</span>(<span class="tok-l">&quot;id &gt; ?&quot;</span>, step.<span class="tok-m">cursor</span>).<span class="tok-m">order</span>(<span class="tok-s">:id</span>).<span class="tok-m">each</span> <span class="tok-k">do</span> |order|
+    order.<span class="tok-m">import!</span>
+    step.<span class="tok-m">set!</span>(order.<span class="tok-m">id</span>)
+  <span class="tok-k">rescue</span> <span class="tok-c">ImportError</span> =&gt; e
+    logger.<span class="tok-m">warn</span>(e.<span class="tok-m">message</span>)    <span class="tok-cm"># doesn&#39;t catch the stop</span>
+  <span class="tok-k">end</span>
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<p>Call <code class="inline">set!</code>, <code class="inline">advance!</code> and <code class="inline">checkpoint!</code> only from the job’s own thread. If you call them from a thread or fiber you
+started yourself, they raise <code class="inline">UncaughtThrowError</code> there, and the job doesn’t stop.</p>
+
+<h2 id="errors-and-retries"><a class="docs-anchor" href="#errors-and-retries" aria-hidden="true" tabindex="-1">#</a>Errors and retries</h2>
+
+<p>What happens after an error depends on whether the job made progress in that run, meaning it finished a step or moved
+a cursor:</p>
+
+<div class="table-wrap"><table class="docs-table">
+  <thead>
+    <tr>
+      <th>What happened</th>
+      <th>What Cosmo does</th>
+      <th>Counted as</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Error before any progress</td>
+      <td>Retries the job as usual, with the usual backoff</td>
+      <td>a failure</td>
+    </tr>
+    <tr>
+      <td>Error after progress</td>
+      <td>Resumes it with its progress after 5 seconds</td>
+      <td>a resumption</td>
+    </tr>
+    <tr>
+      <td>The worker stopped at a checkpoint</td>
+      <td>Resumes it with its progress right away</td>
+      <td>a resumption</td>
+    </tr>
+    <tr>
+      <td>The shutdown timed out</td>
+      <td>Retries the job from the progress it saved last</td>
+      <td>a failure</td>
+    </tr>
+    <tr>
+      <td><code class="inline">limit: { duration: }</code> ran out</td>
+      <td>Retries the job from the progress it saved last</td>
+      <td>a failure</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>Failures add up over the whole job. With <code class="inline">retry: 5</code>, the job is given up on after 5 failures in total, even if it
+resumed many times in between. <code class="inline">attempt</code> and the <code class="inline">retry_in</code> handler count the same way.</p>
+
+<p>Resumptions have a limit too: <code class="inline">resumptions:</code>, 100 by default. A job resumed more often than that goes to the dead
+letter queue with <code class="inline">Cosmo::ResumeLimitError</code>, so a job that keeps failing a little further on doesn’t loop forever.
+Set it per job class for jobs that are expected to resume often:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="options resumptions: 500"><span data-copy-label>copy</span></button></figcaption>
+<pre><code>options <span class="tok-s">resumptions: </span><span class="tok-l">500</span></code></pre>
+</figure>
+
+<p>A job only saves its progress when it stops. When the shutdown times out, or the job’s duration limit runs out, the
+work since the last save is lost and runs again. A step that always needs longer than the duration limit never
+finishes.</p>
+
+<p>The 5-second wait after an error goes through the <code class="inline">scheduled</code> stream. With scheduling turned off, the job resumes right
+away.</p>
+
+<h2 id="steps-must-be-safe-to-repeat"><a class="docs-anchor" href="#steps-must-be-safe-to-repeat" aria-hidden="true" tabindex="-1">#</a>Steps must be safe to repeat</h2>
+
+<p>Some work may run twice:</p>
+
+<ul>
+  <li>the work between the last checkpoint and an error or a timeout,</li>
+  <li>a step that was stopped before it saved its cursor,</li>
+  <li>the run, if the worker dies right after publishing the resumed job but before it acknowledges the old one. Both
+copies then run.</li>
+</ul>
+
+<p>Save the cursor right after each piece of work, and make each piece safe to repeat, for example with an upsert.</p>
+
+<h2 id="transactions"><a class="docs-anchor" href="#transactions" aria-hidden="true" tabindex="-1">#</a>Transactions</h2>
+
+<p><code class="inline">set!</code> first saves the cursor, then stops the job if the worker is stopping. If that happens inside a database
+transaction, Rails commits the transaction. In Rails 8.1, leaving a transaction with <code class="inline">throw</code> commits it, and only an
+error rolls it back.</p>
+
+<p>So call <code class="inline">set!</code> last in the transaction, or after it:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="@account.orders.where(&quot;id &gt; ?&quot;, step.cursor).order(:id).each do |order|
+  Order.transaction do
+    order.import!
+    order.invoice!
+    step.set!(order.id)    # last, so a stop here keeps the whole order
+  end
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code>@account.<span class="tok-m">orders</span>.<span class="tok-m">where</span>(<span class="tok-l">&quot;id &gt; ?&quot;</span>, step.<span class="tok-m">cursor</span>).<span class="tok-m">order</span>(<span class="tok-s">:id</span>).<span class="tok-m">each</span> <span class="tok-k">do</span> |order|
+  <span class="tok-c">Order</span>.<span class="tok-m">transaction</span> <span class="tok-k">do</span>
+    order.<span class="tok-m">import!</span>
+    order.<span class="tok-m">invoice!</span>
+    step.<span class="tok-m">set!</span>(order.<span class="tok-m">id</span>)    <span class="tok-cm"># last, so a stop here keeps the whole order</span>
+  <span class="tok-k">end</span>
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<p>If <code class="inline">set!</code> sat between <code class="inline">import!</code> and <code class="inline">invoice!</code>, a stop there would save the import, skip the invoice, and move the
+cursor past the order. The invoice would never be made.</p>
+
+<h2 id="batches"><a class="docs-anchor" href="#batches" aria-hidden="true" tabindex="-1">#</a>Batches</h2>
+
+<p>A resumed job stays in its batch. It doesn’t take a new place in it, and the batch finishes only once the job finishes
+for good: it completes, or it’s dead-lettered or dropped.</p>
+
+<p>A job can’t include both <code class="inline">Cosmo::Chain</code> and <code class="inline">Cosmo::Continuable</code>. A chain runs many jobs one after another; a
+continuation is one job that stops and resumes.</p>
+
+<h2 id="dead-jobs"><a class="docs-anchor" href="#dead-jobs" aria-hidden="true" tabindex="-1">#</a>Dead jobs</h2>
+
+<p>A job given up on is dead-lettered with its progress, but without its counts. Retrying it from the web UI resumes it
+from where it stopped, with all its retries and resumptions available again.</p>
+
+<h2 id="running-inline"><a class="docs-anchor" href="#running-inline" aria-hidden="true" tabindex="-1">#</a>Running inline</h2>
+
+<p><code class="inline">perform_sync</code> runs every step to the end. It never stops at a checkpoint.</p>
+
+<h2 id="activejob"><a class="docs-anchor" href="#activejob" aria-hidden="true" tabindex="-1">#</a>ActiveJob</h2>
+
+<p>Rails 8.1 has its own continuations, <code class="inline">ActiveJob::Continuable</code>, with the same steps and cursors. They work with Cosmo’s
+ActiveJob adapter: the adapter tells Rails when the worker is stopping, and Rails enqueues the job again with its
+progress. Rails then counts resumptions itself, see its <code class="inline">max_resumptions</code> setting.</p>
+      </article>
+
+      <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/11-continuations.md">Edit this page on GitHub ↗</a></p>
+
+      <nav class="post-pager docs-pager" aria-label="Previous and next page">
+        <a class="pager-card" href="chains.html">
+          <span class="pager-card__label">← Previous</span>
+          <span class="pager-card__title">Chains</span>
+        </a>
+        <a class="pager-card pager-card--primary" href="concurrency-limiting.html">
+          <span class="pager-card__label">Next →</span>
+          <span class="pager-card__title">Concurrency limiting</span>
+        </a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <p class="docs-nav__group">On this page</p>
+      <ul class="docs-toc__list">
+        <li><a href="#steps">Steps</a></li>
+        <li><a href="#cursors">Cursors</a></li>
+        <li><a href="#when-a-job-stops">When a job stops</a></li>
+        <li><a href="#errors-and-retries">Errors and retries</a></li>
+        <li><a href="#steps-must-be-safe-to-repeat">Steps must be safe to repeat</a></li>
+        <li><a href="#transactions">Transactions</a></li>
+        <li><a href="#batches">Batches</a></li>
+        <li><a href="#dead-jobs">Dead jobs</a></li>
+        <li><a href="#running-inline">Running inline</a></li>
+        <li><a href="#activejob">ActiveJob</a></li>
+      </ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <span>© 2026 <a href="https://bitsbeam.com">bitsbeam</a> · cosmonats is MIT licensed</span>
+    <nav class="site-footer__links" aria-label="Footer">
+      <a href="https://github.com/bitsbeam/cosmonats">GitHub</a>
+      <a href="https://rubygems.org/gems/cosmonats">RubyGems</a>
+      <a href="../index.html">Home</a>
+    </nav>
+  </footer>
+</body>
+</html>

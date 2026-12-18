@@ -56,6 +56,7 @@
           <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
           <li><a href="batches.html">Batches</a></li>
           <li><a href="chains.html" class="is-active" aria-current="page">Chains</a></li>
+          <li><a href="continuations.html">Continuations</a></li>
           <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
           <li><a href="serializers.html">Custom serializers</a></li>
           <li><a href="error-handling.html">Error handling</a></li>
@@ -92,6 +93,7 @@ waits for a link, it doesn’t hold a worker thread.</p>
 
 <figure class="code-block docs-code">
   <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="class MonthlyReportJob
+  include Cosmo::Job
   include Cosmo::Chain
 
   def perform(month)
@@ -107,6 +109,7 @@ end
 
 MonthlyReportJob.perform_async(&quot;2026-11&quot;)"><span data-copy-label>copy</span></button></figcaption>
 <pre><code><span class="tok-k">class</span> <span class="tok-c">MonthlyReportJob</span>
+  <span class="tok-k">include</span> <span class="tok-c">Cosmo</span>::<span class="tok-c">Job</span>
   <span class="tok-k">include</span> <span class="tok-c">Cosmo</span>::<span class="tok-c">Chain</span>
 
   <span class="tok-k">def</span> <span class="tok-m">perform</span>(month)
@@ -139,7 +142,7 @@ end"><span data-copy-label>copy</span></button></figcaption>
 
 <h2 id="how-a-job-starts-a-chain"><a class="docs-anchor" href="#how-a-job-starts-a-chain" aria-hidden="true" tabindex="-1">#</a>How a job starts a chain</h2>
 
-<p>Add <code class="inline">include Cosmo::Chain</code> to the job. This also includes <code class="inline">Cosmo::Job</code>, and it gives the job a <code class="inline">chain</code> method.</p>
+<p>Add <code class="inline">include Cosmo::Chain</code> to a job, next to <code class="inline">include Cosmo::Job</code>. It gives the job a <code class="inline">chain</code> method.</p>
 
 <p>Calling <code class="inline">chain</code> doesn’t enqueue anything yet. It only writes the chain down. When <code class="inline">perform</code> finishes, Cosmo starts every
 chain the job wrote down. If <code class="inline">perform</code> raises an error, no chain starts. The retry runs <code class="inline">perform</code> again and writes the
@@ -279,9 +282,9 @@ chains are done.</li>
           <span class="pager-card__label">← Previous</span>
           <span class="pager-card__title">Batches</span>
         </a>
-        <a class="pager-card pager-card--primary" href="concurrency-limiting.html">
+        <a class="pager-card pager-card--primary" href="continuations.html">
           <span class="pager-card__label">Next →</span>
-          <span class="pager-card__title">Concurrency limiting</span>
+          <span class="pager-card__title">Continuations</span>
         </a>
       </nav>
     </main>

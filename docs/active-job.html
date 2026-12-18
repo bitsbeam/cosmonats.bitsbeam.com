@@ -56,6 +56,7 @@
           <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
           <li><a href="batches.html">Batches</a></li>
           <li><a href="chains.html">Chains</a></li>
+          <li><a href="continuations.html">Continuations</a></li>
           <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
           <li><a href="serializers.html">Custom serializers</a></li>
           <li><a href="error-handling.html">Error handling</a></li>
@@ -344,6 +345,11 @@ worker: bundle exec cosmo -C config/cosmo.yml -c 5 jobs"><span data-copy-label>c
 worker: bundle exec cosmo -C config/cosmo.yml -c 5 jobs</code></pre>
 </figure>
 
+<h2 id="continuations"><a class="docs-anchor" href="#continuations" aria-hidden="true" tabindex="-1">#</a>Continuations</h2>
+
+<p>Rails 8.1’s <code class="inline">ActiveJob::Continuable</code> works with this adapter. While the worker shuts down or is quiet, a continuable job
+stops at its next checkpoint and Rails enqueues it again with its progress. See <a href="continuations.html">Continuations</a>.</p>
+
 <h2 id="testing"><a class="docs-anchor" href="#testing" aria-hidden="true" tabindex="-1">#</a>Testing</h2>
 
 <p>Use the built-in <code class="inline">:test</code> adapter in your test suite:</p>
@@ -384,7 +390,7 @@ the NATS CLI or the built-in monitoring UI:</p>
 </figure>
       </article>
 
-      <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/16-active-job.md">Edit this page on GitHub ↗</a></p>
+      <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/17-active-job.md">Edit this page on GitHub ↗</a></p>
 
       <nav class="post-pager docs-pager" aria-label="Previous and next page">
         <a class="pager-card" href="testing.html">
@@ -406,6 +412,7 @@ the NATS CLI or the built-in monitoring UI:</p>
         <li><a href="#delayed-jobs">Delayed jobs</a></li>
         <li><a href="#cosmo-specific-options">Cosmo-specific options</a></li>
         <li><a href="#running-the-worker">Running the worker</a></li>
+        <li><a href="#continuations">Continuations</a></li>
         <li><a href="#testing">Testing</a></li>
         <li><a href="#dead-letter-queue-dlq">Dead-letter queue (DLQ)</a></li>
       </ul>
