@@ -55,6 +55,7 @@
           <li><a href="cron.html">Cron</a></li>
           <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
           <li><a href="batches.html">Batches</a></li>
+          <li><a href="workflows.html">Workflows</a></li>
           <li><a href="chains.html">Chains</a></li>
           <li><a href="continuations.html" class="is-active" aria-current="page">Continuations</a></li>
           <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
@@ -300,6 +301,233 @@ end"><span data-copy-label>copy</span></button></figcaption>
 <p>Call <code class="inline">set!</code>, <code class="inline">advance!</code> and <code class="inline">checkpoint!</code> only from the job’s own thread. If you call them from a thread or fiber you
 started yourself, they raise <code class="inline">UncaughtThrowError</code> there, and the job doesn’t stop.</p>
 
+<h2 id="waiting"><a class="docs-anchor" href="#waiting" aria-hidden="true" tabindex="-1">#</a>Waiting</h2>
+
+<p>A step can make the job wait: for a time, for a signal, or for jobs it enqueued. While a job waits, it holds no
+worker thread. Cosmo saves the job with its progress and publishes it again when the wait is over. The job then
+resumes, as the same job, with the same jid, in the same batch.</p>
+
+<p>Waiting doesn’t count as a resumption.</p>
+
+<p>The web UI’s <strong>Jobs</strong> page has a <strong>Waiting</strong> tab. It lists each waiting job with its step and what it waits for. From
+there you can send the signal a job awaits (with no data), resume a job right away, or cancel it. A cancelled job never
+runs again, and its batch counts it as failed.</p>
+
+<h3 id="start-with-plain-jobs"><a class="docs-anchor" href="#start-with-plain-jobs" aria-hidden="true" tabindex="-1">#</a>Start with plain jobs</h3>
+
+<p>Most of the time you don’t need to wait in a step. A job that enqueues the next one does the same, and is simpler:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="class WelcomeJob
+  include Cosmo::Job
+
+  def perform(user_id)
+    UserMailer.welcome(user_id).deliver_later
+    TipsJob.perform_in(3.days, user_id)
+  end
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">class</span> <span class="tok-c">WelcomeJob</span>
+  <span class="tok-k">include</span> <span class="tok-c">Cosmo</span>::<span class="tok-c">Job</span>
+
+  <span class="tok-k">def</span> <span class="tok-m">perform</span>(user_id)
+    <span class="tok-c">UserMailer</span>.<span class="tok-m">welcome</span>(user_id).<span class="tok-m">deliver_later</span>
+    <span class="tok-c">TipsJob</span>.<span class="tok-m">perform_in</span>(<span class="tok-l">3</span>.<span class="tok-m">days</span>, user_id)
+  <span class="tok-k">end</span>
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<p>Use plain jobs, <code class="inline">perform_async</code> and <code class="inline">perform_in</code>, by default. Reach for waiting steps only when plain jobs get hard:</p>
+
+<ul>
+  <li><strong>Waiting for something outside, with a timeout.</strong> With plain jobs you need a column for the state, a webhook that
+enqueues the next job, a delayed job that handles the timeout, and a lock so the two don’t both go ahead. <code class="inline">await</code>
+does all of that, and keeps a signal that arrives early.</li>
+  <li><strong>Waiting for jobs you fanned out, and the jobs they enqueue.</strong> A plain job can’t tell when the last of them has
+finished. <code class="inline">fan_out</code> in a step waits for all of them before the next step.</li>
+  <li><strong>Keeping a batch open.</strong> A job enqueued with <code class="inline">perform_in</code> isn’t part of its parent’s batch, so the batch finishes
+early. A waiting step is the same job, so the batch waits for it.</li>
+  <li><strong>A long flow with values to carry.</strong> Many steps that pass values along read better as steps in one <code class="inline">perform</code> with
+<code class="inline">ctx</code> than as a row of job classes that each enqueue the next.</li>
+</ul>
+
+<h3 id="waiting-for-a-time"><a class="docs-anchor" href="#waiting-for-a-time" aria-hidden="true" tabindex="-1">#</a>Waiting for a time</h3>
+
+<p>Give a step <code class="inline">in:</code> (seconds, or an <code class="inline">ActiveSupport::Duration</code>) or <code class="inline">at:</code> (a <code class="inline">Time</code>). The job waits before it runs the
+step:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="def perform(user_id)
+  step(:welcome) { UserMailer.welcome(user_id).deliver_later }
+  step(:tips, in: 3.days) { UserMailer.tips(user_id).deliver_later }
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">def</span> <span class="tok-m">perform</span>(user_id)
+  step(<span class="tok-s">:welcome</span>) { <span class="tok-c">UserMailer</span>.<span class="tok-m">welcome</span>(user_id).<span class="tok-m">deliver_later</span> }
+  step(<span class="tok-s">:tips</span>, <span class="tok-s">in: </span><span class="tok-l">3</span>.<span class="tok-m">days</span>) { <span class="tok-c">UserMailer</span>.<span class="tok-m">tips</span>(user_id).<span class="tok-m">deliver_later</span> }
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<p>On its own, like here, this is the <code class="inline">WelcomeJob</code> above written as steps. It pays off as part of a flow that needs
+waiting for other reasons.</p>
+
+<p>The wait goes through the <code class="inline">scheduled</code> stream, so scheduling must be turned on. If the job is stopped later inside
+that step, it doesn’t wait again when it resumes.</p>
+
+<h3 id="waiting-for-a-signal"><a class="docs-anchor" href="#waiting-for-a-signal" aria-hidden="true" tabindex="-1">#</a>Waiting for a signal</h3>
+
+<p><code class="inline">await</code> waits until something outside the job sends it a signal, such as a webhook or a person clicking a button:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="def perform(order_id)
+  step(:charge) { Payments.charge!(order_id) }
+
+  step :packed do
+    result = await :packed, timeout: 2.days
+    if result == :timeout
+      Ops.escalate!(order_id)
+      halt!
+    end
+    ctx[:tracking] = result[:tracking]
+  end
+
+  step(:notify) { OrderMailer.shipped(order_id, ctx[:tracking]).deliver_later }
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">def</span> <span class="tok-m">perform</span>(order_id)
+  step(<span class="tok-s">:charge</span>) { <span class="tok-c">Payments</span>.<span class="tok-m">charge!</span>(order_id) }
+
+  step <span class="tok-s">:packed</span> <span class="tok-k">do</span>
+    result = await <span class="tok-s">:packed</span>, <span class="tok-s">timeout: </span><span class="tok-l">2</span>.<span class="tok-m">days</span>
+    <span class="tok-k">if</span> result == <span class="tok-s">:timeout</span>
+      <span class="tok-c">Ops</span>.<span class="tok-m">escalate!</span>(order_id)
+      halt!
+    <span class="tok-k">end</span>
+    ctx[<span class="tok-s">:tracking</span>] = result[<span class="tok-s">:tracking</span>]
+  <span class="tok-k">end</span>
+
+  step(<span class="tok-s">:notify</span>) { <span class="tok-c">OrderMailer</span>.<span class="tok-m">shipped</span>(order_id, ctx[<span class="tok-s">:tracking</span>]).<span class="tok-m">deliver_later</span> }
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<p>Somewhere else, send the signal with the job’s jid:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="Cosmo::Continuable.signal(jid, :packed, tracking: &quot;1Z999AA10123456784&quot;)"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-c">Cosmo</span>::<span class="tok-c">Continuable</span>.<span class="tok-m">signal</span>(jid, <span class="tok-s">:packed</span>, <span class="tok-s">tracking: </span><span class="tok-l">&quot;1Z999AA10123456784&quot;</span>)</code></pre>
+</figure>
+
+<p><code class="inline">await</code> returns the data sent with the signal, as a hash with symbol keys. With <code class="inline">timeout:</code> (in seconds) it returns
+<code class="inline">:timeout</code> if no signal came in time.</p>
+
+<p>Without <code class="inline">timeout:</code>, <code class="inline">await</code> still doesn’t wait forever: after <code class="inline">config.waits.max_wait</code>, 30 days by default, it returns
+<code class="inline">:timeout</code> too. So always handle <code class="inline">:timeout</code>. Set <code class="inline">max_wait</code> to <code class="inline">nil</code> to wait with no limit.</p>
+
+<p>When the signal arrives, the job resumes in the same step, and the step runs again from its first line. So code above
+<code class="inline">await</code> in that step runs twice. Don’t put side effects there, like sending an email or charging a card. Put them in
+an earlier step, or after <code class="inline">await</code>.</p>
+
+<p>A few more rules:</p>
+
+<ul>
+  <li><code class="inline">await</code> works only inside a step.</li>
+  <li>A signal sent before the job reaches <code class="inline">await</code> isn’t lost. Cosmo keeps it, and <code class="inline">await</code> returns it right away.</li>
+  <li>A signal no job reads is deleted after <code class="inline">config.waits.signal_ttl</code>, 30 days by default, so signals sent to a job
+that’s gone don’t pile up. Set it to <code class="inline">nil</code> to keep them.</li>
+  <li>Each signal is used once. When the step that received it finishes, Cosmo deletes it. A later <code class="inline">await</code> of the same
+name waits for a new signal.</li>
+  <li><code class="inline">signal</code> returns true when this call woke the job, and false when it only stored the signal. False doesn’t mean
+the job missed it: the job may be reaching its <code class="inline">await</code> at that moment and wake itself with the stored signal.</li>
+  <li>A signal’s name is letters, digits, <code class="inline">-</code> and <code class="inline">_</code>. Its data must be JSON values.</li>
+</ul>
+
+<h3 id="waiting-for-jobs-a-step-fans-out"><a class="docs-anchor" href="#waiting-for-jobs-a-step-fans-out" aria-hidden="true" tabindex="-1">#</a>Waiting for jobs a step fans out</h3>
+
+<p>Inside a step, <code class="inline">fan_out</code> waits. The step runs to its end. Then the job waits until every job the step fanned out has
+finished, including the jobs those jobs fan out. Only then does the next step run:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="def perform(order_id)
+  step :reserve do
+    fan_out do
+      Order.find(order_id).items.each { |i| ReserveStockJob.set(jid: &quot;#{jid}-#{i.id}&quot;).perform_async(i.id) }
+    end
+  end
+
+  step(:ship) { Shipping.create!(order_id) }
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">def</span> <span class="tok-m">perform</span>(order_id)
+  step <span class="tok-s">:reserve</span> <span class="tok-k">do</span>
+    fan_out <span class="tok-k">do</span>
+      <span class="tok-c">Order</span>.<span class="tok-m">find</span>(order_id).<span class="tok-m">items</span>.<span class="tok-m">each</span> { |i| <span class="tok-c">ReserveStockJob</span>.<span class="tok-m">set</span>(<span class="tok-s">jid: </span><span class="tok-l">&quot;</span><span class="tok-l">#{</span>jid<span class="tok-l">}</span><span class="tok-l">-</span><span class="tok-l">#{</span>i.<span class="tok-m">id</span><span class="tok-l">}</span><span class="tok-l">&quot;</span>).<span class="tok-m">perform_async</span>(i.<span class="tok-m">id</span>) }
+    <span class="tok-k">end</span>
+  <span class="tok-k">end</span>
+
+  step(<span class="tok-s">:ship</span>) { <span class="tok-c">Shipping</span>.<span class="tok-m">create!</span>(order_id) }
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<p>Each step gets its own batch, <code class="inline">&lt;jid&gt;-&lt;step&gt;</code>, nested in the job’s batch if it has one. A step can call <code class="inline">fan_out</code> only
+once. Give the jobs fixed jids, as above, so a step that runs again doesn’t enqueue them twice. Outside a step,
+<code class="inline">fan_out</code> works as usual: it doesn’t wait (see <a href="batches.html#fanning-out-from-a-job-fan_out">Batches</a>).</p>
+
+<h3 id="how-a-waiting-job-comes-back"><a class="docs-anchor" href="#how-a-waiting-job-comes-back" aria-hidden="true" tabindex="-1">#</a>How a waiting job comes back</h3>
+
+<p>When a job waits, Cosmo acknowledges its message and keeps a copy of the job in NATS. When the wait is over, Cosmo
+publishes that copy as a new message. So:</p>
+
+<ul>
+  <li>The job is the same job, with the same jid, but its message is new. Its delivery count starts over, while its
+failure count carries on, so <code class="inline">retry:</code> still counts every failure.</li>
+  <li>Whatever wakes the job does this work, in its own process. <code class="inline">Continuable.signal</code> reads the waiting job, claims it
+and publishes it, a few calls to NATS. Called from a web request, those calls happen inside the request.</li>
+  <li>If the process waking the job dies after publishing it but before cleaning up, the wake is tried again. NATS drops
+the second copy if it comes within the stream’s <code class="inline">duplicate_window</code> (120 seconds by default). Later than that, the
+job runs twice. That’s one more reason each step must be safe to repeat.</li>
+</ul>
+
+<h3 id="changing-code-while-jobs-wait"><a class="docs-anchor" href="#changing-code-while-jobs-wait" aria-hidden="true" tabindex="-1">#</a>Changing code while jobs wait</h3>
+
+<p>A waiting job keeps what it had when it started waiting: its class name, its arguments, its <code class="inline">stream</code> and <code class="inline">retry</code>
+options, and the names of the steps it finished. When it comes back, it runs your new code with those. So:</p>
+
+<ul>
+  <li>Changing a class’s <code class="inline">options</code> doesn’t change jobs already waiting.</li>
+  <li>Renaming a step makes waiting jobs run it again, as Cosmo doesn’t know it’s done. Add steps freely, but rename one
+only when no job waits past it.</li>
+  <li>Renaming or removing the class makes its waiting jobs fail when they come back, and once their retries are used up
+they become dead jobs. Keep the class until the <strong>Waiting</strong> tab shows none of its jobs.</li>
+</ul>
+
+<h2 id="keeping-values-between-steps"><a class="docs-anchor" href="#keeping-values-between-steps" aria-hidden="true" tabindex="-1">#</a>Keeping values between steps</h2>
+
+<p><code class="inline">perform</code> runs from the top every time the job resumes, so instance variables don’t survive a stop or a wait. Use
+<code class="inline">ctx</code> for values that later steps need:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="step(:charge) { ctx[:charge_id] = Payments.charge!(order_id).id }
+step(:receipt, in: 1.hour) { ReceiptMailer.send(ctx[:charge_id]).deliver_later }"><span data-copy-label>copy</span></button></figcaption>
+<pre><code>step(<span class="tok-s">:charge</span>) { ctx[<span class="tok-s">:charge_id</span>] = <span class="tok-c">Payments</span>.<span class="tok-m">charge!</span>(order_id).<span class="tok-m">id</span> }
+step(<span class="tok-s">:receipt</span>, <span class="tok-s">in: </span><span class="tok-l">1</span>.<span class="tok-m">hour</span>) { <span class="tok-c">ReceiptMailer</span>.<span class="tok-m">send</span>(ctx[<span class="tok-s">:charge_id</span>]).<span class="tok-m">deliver_later</span> }</code></pre>
+</figure>
+
+<p><code class="inline">ctx</code> travels in the job’s message, so:</p>
+
+<ul>
+  <li>Its values must be JSON values. Use symbol keys: string keys come back as symbols after a resume.</li>
+  <li>It can hold at most 64 KB as JSON. Store bigger data in your database and keep its id in <code class="inline">ctx</code>.</li>
+</ul>
+
+<h2 id="ending-a-job-early"><a class="docs-anchor" href="#ending-a-job-early" aria-hidden="true" tabindex="-1">#</a>Ending a job early</h2>
+
+<p><code class="inline">halt!</code> ends the job right there. No more steps run, and the job counts as done:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="step :check do
+  halt! if Order.find(order_id).cancelled?
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code>step <span class="tok-s">:check</span> <span class="tok-k">do</span>
+  halt! <span class="tok-k">if</span> <span class="tok-c">Order</span>.<span class="tok-m">find</span>(order_id).<span class="tok-m">cancelled?</span>
+<span class="tok-k">end</span></code></pre>
+</figure>
+
 <h2 id="errors-and-retries"><a class="docs-anchor" href="#errors-and-retries" aria-hidden="true" tabindex="-1">#</a>Errors and retries</h2>
 
 <p>What happens after an error depends on whether the job made progress in that run, meaning it finished a step or moved
@@ -405,11 +633,27 @@ cursor past the order. The invoice would never be made.</p>
 
 <h2 id="batches"><a class="docs-anchor" href="#batches" aria-hidden="true" tabindex="-1">#</a>Batches</h2>
 
-<p>A resumed job stays in its batch. It doesn’t take a new place in it, and the batch finishes only once the job finishes
-for good: it completes, or it’s dead-lettered or dropped.</p>
+<p>A resumed or waiting job stays in its batch. It doesn’t take a new place in it, and the batch finishes only once the
+job finishes for good: it completes, or it’s dead-lettered or dropped.</p>
 
-<p>A job can’t include both <code class="inline">Cosmo::Chain</code> and <code class="inline">Cosmo::Continuable</code>. A chain runs many jobs one after another; a
-continuation is one job that stops and resumes.</p>
+<p>A batch is kept for <code class="inline">config.batches.expiry</code>, 3 days by default, and a waiting job doesn’t extend that. If a job in a
+batch waits longer, for example with <code class="inline">in: 7.days</code> or an <code class="inline">await</code> with no timeout, its batch is gone by the time it
+comes back. The job still runs, but the batch’s counts are wrong and its callbacks may never run. So keep waits in a
+batch shorter than <code class="inline">config.batches.expiry</code>, or raise the expiry:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="Cosmo.configure do |config|
+  config.batches.expiry = &quot;10d&quot;
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-c">Cosmo</span>.<span class="tok-m">configure</span> <span class="tok-k">do</span> |config|
+  config.<span class="tok-m">batches</span>.<span class="tok-m">expiry</span> = <span class="tok-l">&quot;10d&quot;</span>
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<p>The same holds for jobs in a chain or a workflow, as each link or node is a batch.</p>
+
+<p>A job can’t include <code class="inline">Cosmo::Continuable</code> together with <code class="inline">Cosmo::Chain</code> or <code class="inline">Cosmo::Workflow</code>. A chain or a workflow
+runs many jobs; a continuation is one job that stops and resumes.</p>
 
 <h2 id="dead-jobs"><a class="docs-anchor" href="#dead-jobs" aria-hidden="true" tabindex="-1">#</a>Dead jobs</h2>
 
@@ -418,7 +662,8 @@ from where it stopped, with all its retries and resumptions available again.</p>
 
 <h2 id="running-inline"><a class="docs-anchor" href="#running-inline" aria-hidden="true" tabindex="-1">#</a>Running inline</h2>
 
-<p><code class="inline">perform_sync</code> runs every step to the end. It never stops at a checkpoint.</p>
+<p><code class="inline">perform_sync</code> runs every step to the end. It never stops at a checkpoint. A job that waits can’t run inline: a step
+with <code class="inline">in:</code> or <code class="inline">at:</code>, an <code class="inline">await</code>, or a <code class="inline">fan_out</code> inside a step raises <code class="inline">Cosmo::NotImplementedError</code>.</p>
 
 <h2 id="activejob"><a class="docs-anchor" href="#activejob" aria-hidden="true" tabindex="-1">#</a>ActiveJob</h2>
 
@@ -427,7 +672,7 @@ ActiveJob adapter: the adapter tells Rails when the worker is stopping, and Rail
 progress. Rails then counts resumptions itself, see its <code class="inline">max_resumptions</code> setting.</p>
       </article>
 
-      <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/11-continuations.md">Edit this page on GitHub ↗</a></p>
+      <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/12-continuations.md">Edit this page on GitHub ↗</a></p>
 
       <nav class="post-pager docs-pager" aria-label="Previous and next page">
         <a class="pager-card" href="chains.html">
@@ -447,6 +692,9 @@ progress. Rails then counts resumptions itself, see its <code class="inline">max
         <li><a href="#steps">Steps</a></li>
         <li><a href="#cursors">Cursors</a></li>
         <li><a href="#when-a-job-stops">When a job stops</a></li>
+        <li><a href="#waiting">Waiting</a></li>
+        <li><a href="#keeping-values-between-steps">Keeping values between steps</a></li>
+        <li><a href="#ending-a-job-early">Ending a job early</a></li>
         <li><a href="#errors-and-retries">Errors and retries</a></li>
         <li><a href="#steps-must-be-safe-to-repeat">Steps must be safe to repeat</a></li>
         <li><a href="#transactions">Transactions</a></li>

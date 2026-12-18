@@ -10,8 +10,8 @@ module Docs
     GROUPS = {
       "Getting started" => %w[introduction installation quick-start],
       "Core concepts" => %w[jobs streams configuration],
-      "Advanced usage" => %w[cron priority-queues-and-lanes batches chains continuations concurrency-limiting
-                             serializers error-handling middleware testing],
+      "Advanced usage" => %w[cron priority-queues-and-lanes batches workflows chains continuations
+                             concurrency-limiting serializers error-handling middleware testing],
       "Integrations" => %w[active-job sentry],
       "Operations" => %w[cli deployment monitoring examples upgrading]
     }.freeze

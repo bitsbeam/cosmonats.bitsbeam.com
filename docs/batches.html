@@ -55,6 +55,7 @@
           <li><a href="cron.html">Cron</a></li>
           <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
           <li><a href="batches.html" class="is-active" aria-current="page">Batches</a></li>
+          <li><a href="workflows.html">Workflows</a></li>
           <li><a href="chains.html">Chains</a></li>
           <li><a href="continuations.html">Continuations</a></li>
           <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
@@ -313,8 +314,8 @@ them twice.</li>
 callbacks with <code class="inline">on</code>.</li>
 </ul>
 
-<p>To run groups of jobs one after another, where each group waits for everything the group before it fanned out, see
-<a href="chains.html">Chains</a>.</p>
+<p>To run groups of jobs in a set order, where each group waits for everything the groups before it fanned out, see
+<a href="workflows.html">Workflows</a>, or <a href="chains.html">Chains</a> for groups in a line.</p>
 
 <h2 id="notes"><a class="docs-anchor" href="#notes" aria-hidden="true" tabindex="-1">#</a>Notes</h2>
 
@@ -334,9 +335,9 @@ default. Set it in <code class="inline">Cosmo.configure</code>.</li>
           <span class="pager-card__label">← Previous</span>
           <span class="pager-card__title">Priority queues and lanes</span>
         </a>
-        <a class="pager-card pager-card--primary" href="chains.html">
+        <a class="pager-card pager-card--primary" href="workflows.html">
           <span class="pager-card__label">Next →</span>
-          <span class="pager-card__title">Chains</span>
+          <span class="pager-card__title">Workflows</span>
         </a>
       </nav>
     </main>

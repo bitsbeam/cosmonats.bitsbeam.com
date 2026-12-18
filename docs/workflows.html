@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workflows — Cosmonats docs</title>
+  <meta name="description" content="A workflow runs groups of jobs in a set order. Each group is called a node. A node says which other nodes it waits for, and starts only after every job in those nodes has finished,">
+  <meta name="theme-color" content="#060913">
+  <link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="../assets/application.css">
+  <script src="../assets/application.js" defer></script>
+</head>
+<body class="docs-page">
+  <canvas class="starfield" data-starfield data-density="0.5" data-parallax="0.15" data-shooting-stars="false" aria-hidden="true"></canvas>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+
+  <header class="site-nav">
+    <div class="brand">
+      <a class="brand__home" href="../index.html" aria-label="Cosmonats home">
+        <img class="brand__logo" src="../assets/img/logo.svg" alt="" width="38" height="38">
+        <span class="brand__name">cosmonats</span>
+      </a>
+      <span class="brand__by">by <a href="https://bitsbeam.com/">bitsbeam</a></span>
+    </div>
+    <nav class="site-nav__links" aria-label="Primary">
+      <a class="is-active" href="introduction.html" aria-current="page">docs</a>
+      <a href="../index.html#blog">blog</a>
+      <a class="pill-link" href="https://github.com/bitsbeam/cosmonats">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <div class="docs">
+    <details class="docs-nav" open data-docs-nav>
+      <summary class="docs-nav__toggle"><span class="eyebrow">Docs</span> <span class="docs-nav__current">Workflows</span></summary>
+      <nav aria-label="Documentation">
+        <p class="docs-nav__version mono">cosmonats v0.11.0</p>
+        <p class="docs-nav__group">Getting started</p>
+        <ul class="docs-nav__list">
+          <li><a href="introduction.html">Introduction</a></li>
+          <li><a href="installation.html">Installation</a></li>
+          <li><a href="quick-start.html">Quick start</a></li>
+        </ul>
+        <p class="docs-nav__group">Core concepts</p>
+        <ul class="docs-nav__list">
+          <li><a href="jobs.html">Jobs</a></li>
+          <li><a href="streams.html">Streams</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+        <p class="docs-nav__group">Advanced usage</p>
+        <ul class="docs-nav__list">
+          <li><a href="cron.html">Cron</a></li>
+          <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
+          <li><a href="batches.html">Batches</a></li>
+          <li><a href="workflows.html" class="is-active" aria-current="page">Workflows</a></li>
+          <li><a href="chains.html">Chains</a></li>
+          <li><a href="continuations.html">Continuations</a></li>
+          <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
+          <li><a href="serializers.html">Custom serializers</a></li>
+          <li><a href="error-handling.html">Error handling</a></li>
+          <li><a href="middleware.html">Middleware</a></li>
+          <li><a href="testing.html">Testing</a></li>
+        </ul>
+        <p class="docs-nav__group">Integrations</p>
+        <ul class="docs-nav__list">
+          <li><a href="active-job.html">Active Job</a></li>
+          <li><a href="sentry.html">Sentry</a></li>
+        </ul>
+        <p class="docs-nav__group">Operations</p>
+        <ul class="docs-nav__list">
+          <li><a href="cli.html">CLI</a></li>
+          <li><a href="deployment.html">Deployment</a></li>
+          <li><a href="monitoring.html">Monitoring</a></li>
+          <li><a href="examples.html">Examples</a></li>
+          <li><a href="upgrading.html">Upgrading</a></li>
+        </ul>
+      </nav>
+    </details>
+
+    <main class="docs-main">
+      <header class="docs-header">
+        <span class="eyebrow eyebrow--orange">Advanced usage</span>
+        <h1 class="docs-title">Workflows</h1>
+      </header>
+
+      <article class="post-body docs-body">
+
+<p>A workflow runs groups of jobs in a set order. Each group is called a node. A node says which other nodes it waits
+for, and starts only after every job in those nodes has finished, including any jobs they
+<a href="batches.html#fanning-out-from-a-job-fan_out">fan out</a>. Nodes that don’t wait for each other run at the same time.
+While a workflow waits for a node, it doesn’t hold a worker thread.</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="class PublishArticleJob
+  include Cosmo::Job
+  include Cosmo::Workflow
+
+  def perform(id)
+    workflow(key: id, description: &quot;Publish article #{id}&quot;) do |w|
+      w.node :fetch,   FetchArticleJob, id
+      w.node :parse,   ParseArticleJob, id, after: :fetch
+      w.node :images,  [ResizeImagesJob, id, :small], [ResizeImagesJob, id, :large], after: :fetch
+      w.node :index,   IndexArticleJob, id, after: :parse
+      w.node :release, ReleaseArticleJob, id, after: [:index, :images]
+    end.on(:complete, ArticleDone, id:)
+  end
+end
+
+PublishArticleJob.perform_async(42)"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">class</span> <span class="tok-c">PublishArticleJob</span>
+  <span class="tok-k">include</span> <span class="tok-c">Cosmo</span>::<span class="tok-c">Job</span>
+  <span class="tok-k">include</span> <span class="tok-c">Cosmo</span>::<span class="tok-c">Workflow</span>
+
+  <span class="tok-k">def</span> <span class="tok-m">perform</span>(id)
+    workflow(<span class="tok-s">key: </span>id, <span class="tok-s">description: </span><span class="tok-l">&quot;Publish article </span><span class="tok-l">#{</span>id<span class="tok-l">}</span><span class="tok-l">&quot;</span>) <span class="tok-k">do</span> |w|
+      w.<span class="tok-m">node</span> <span class="tok-s">:fetch</span>,   <span class="tok-c">FetchArticleJob</span>, id
+      w.<span class="tok-m">node</span> <span class="tok-s">:parse</span>,   <span class="tok-c">ParseArticleJob</span>, id, <span class="tok-s">after: :fetch</span>
+      w.<span class="tok-m">node</span> <span class="tok-s">:images</span>,  [<span class="tok-c">ResizeImagesJob</span>, id, <span class="tok-s">:small</span>], [<span class="tok-c">ResizeImagesJob</span>, id, <span class="tok-s">:large</span>], <span class="tok-s">after: :fetch</span>
+      w.<span class="tok-m">node</span> <span class="tok-s">:index</span>,   <span class="tok-c">IndexArticleJob</span>, id, <span class="tok-s">after: :parse</span>
+      w.<span class="tok-m">node</span> <span class="tok-s">:release</span>, <span class="tok-c">ReleaseArticleJob</span>, id, <span class="tok-s">after: </span>[<span class="tok-s">:index</span>, <span class="tok-s">:images</span>]
+    <span class="tok-k">end</span>.<span class="tok-m">on</span>(<span class="tok-s">:complete</span>, <span class="tok-c">ArticleDone</span>, id:)
+  <span class="tok-k">end</span>
+<span class="tok-k">end</span>
+
+<span class="tok-c">PublishArticleJob</span>.<span class="tok-m">perform_async</span>(<span class="tok-l">42</span>)</code></pre>
+</figure>
+
+<p>First <code class="inline">fetch</code> runs. Then <code class="inline">parse</code> and <code class="inline">images</code> start together. <code class="inline">index</code> starts as soon as <code class="inline">parse</code> is done, even if
+<code class="inline">images</code> is still running. <code class="inline">release</code> waits for both <code class="inline">index</code> and <code class="inline">images</code>.</p>
+
+<p>When every node waits for all the work before it, use a <a href="chains.html">chain</a> instead. It’s a workflow written as a
+list.</p>
+
+<h2 id="how-a-job-starts-a-workflow"><a class="docs-anchor" href="#how-a-job-starts-a-workflow" aria-hidden="true" tabindex="-1">#</a>How a job starts a workflow</h2>
+
+<p>Add <code class="inline">include Cosmo::Workflow</code> to a job, next to <code class="inline">include Cosmo::Job</code>. It gives the job a <code class="inline">workflow</code> method. Add nodes
+in its block, or on what it returns:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="workflow(key: id).node(:fetch, FetchArticleJob, id).node(:parse, ParseArticleJob, id, after: :fetch)"><span data-copy-label>copy</span></button></figcaption>
+<pre><code>workflow(<span class="tok-s">key: </span>id).<span class="tok-m">node</span>(<span class="tok-s">:fetch</span>, <span class="tok-c">FetchArticleJob</span>, id).<span class="tok-m">node</span>(<span class="tok-s">:parse</span>, <span class="tok-c">ParseArticleJob</span>, id, <span class="tok-s">after: :fetch</span>)</code></pre>
+</figure>
+
+<p>Calling <code class="inline">workflow</code> doesn’t enqueue anything yet. It only writes the workflow down. When <code class="inline">perform</code> finishes, Cosmo starts
+every workflow the job wrote down. If <code class="inline">perform</code> raises an error, no workflow starts. The retry runs <code class="inline">perform</code> again and
+writes the workflows down again.</p>
+
+<p>After that, <code class="inline">perform</code> never runs again for these workflows. Cosmo starts each node by itself when its turn comes.</p>
+
+<p>A workflow needs workers to wait between nodes, so <code class="inline">perform_sync</code> raises an error for a job that calls <code class="inline">workflow</code>.</p>
+
+<h2 id="nodes"><a class="docs-anchor" href="#nodes" aria-hidden="true" tabindex="-1">#</a>Nodes</h2>
+
+<p>A node has a name, then one job or several jobs that run at the same time:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="w.node :fetch, FetchArticleJob, id                                            # one job
+w.node :images, [ResizeImagesJob, id, :small], [ResizeImagesJob, id, :large]  # two jobs at the same time
+w.node :index, IndexArticleJob.set(stream: :search), id                       # a job with options"><span data-copy-label>copy</span></button></figcaption>
+<pre><code>w.<span class="tok-m">node</span> <span class="tok-s">:fetch</span>, <span class="tok-c">FetchArticleJob</span>, id                                            <span class="tok-cm"># one job</span>
+w.<span class="tok-m">node</span> <span class="tok-s">:images</span>, [<span class="tok-c">ResizeImagesJob</span>, id, <span class="tok-s">:small</span>], [<span class="tok-c">ResizeImagesJob</span>, id, <span class="tok-s">:large</span>]  <span class="tok-cm"># two jobs at the same time</span>
+w.<span class="tok-m">node</span> <span class="tok-s">:index</span>, <span class="tok-c">IndexArticleJob</span>.<span class="tok-m">set</span>(<span class="tok-s">stream: :search</span>), id                       <span class="tok-cm"># a job with options</span></code></pre>
+</figure>
+
+<p>The name shows in the web UI, and other nodes use it in <code class="inline">after:</code>. It can hold letters, digits, <code class="inline">-</code> and <code class="inline">_</code>.</p>
+
+<p><code class="inline">after:</code> takes one name or a list of names. A node without <code class="inline">after:</code> starts right away. A node can only wait for nodes
+added before it, so you add nodes in an order where everything a node waits for comes first. That way a workflow can
+never wait for itself in a loop.</p>
+
+<p>A node is done when all of its jobs have finished, and all the jobs they fanned out too.</p>
+
+<p>A node can list at most 100 jobs, because Cosmo stores every listed job when the workflow is written down. If a node
+needs more jobs, list one job that enqueues the rest with <code class="inline">fan_out</code>. The node still waits for all of them. A workflow
+holds at most 100 nodes.</p>
+
+<h2 id="when-a-node-fails"><a class="docs-anchor" href="#when-a-node-fails" aria-hidden="true" tabindex="-1">#</a>When a node fails</h2>
+
+<p>If a job in a node fails for good (it’s dead-lettered or dropped), the nodes that wait for that node never run, and
+neither do the nodes that wait for those. The web UI shows them as skipped.</p>
+
+<p>Nodes that don’t wait for the failed node keep going. In the example, if <code class="inline">images</code> fails, <code class="inline">index</code> still runs, but
+<code class="inline">release</code> is skipped.</p>
+
+<h2 id="keys"><a class="docs-anchor" href="#keys" aria-hidden="true" tabindex="-1">#</a>Keys</h2>
+
+<p>Each workflow has a key. If you don’t pass one, Cosmo numbers a job’s workflows in the order <code class="inline">perform</code> creates them:
+1, 2, 3.</p>
+
+<p>When <code class="inline">perform</code> loops over data that can change, such as a list of accounts, pass your own key, for example
+<code class="inline">key: account.id</code>. If the job is retried, each workflow then matches the one it already started. With numbers, a new or
+removed account would shift them, so a retry could start a workflow twice or skip one.</p>
+
+<h2 id="when-the-workflow-is-done"><a class="docs-anchor" href="#when-the-workflow-is-done" aria-hidden="true" tabindex="-1">#</a>When the workflow is done</h2>
+
+<p>A workflow is done when nothing is running and nothing more can start. Add callbacks with <code class="inline">on</code>, the same way as for a
+<a href="batches.html">batch</a>. The callback is a class with an <code class="inline">on_complete</code> or <code class="inline">on_success</code> method that takes
+<code class="inline">(status, options)</code>:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">ruby</span><button class="copy-btn" type="button" data-copy="class ArticleDone
+  def on_complete(status, options)
+    EditorMailer.published(options[:id], status[:failed].zero?).deliver_later
+  end
+end"><span data-copy-label>copy</span></button></figcaption>
+<pre><code><span class="tok-k">class</span> <span class="tok-c">ArticleDone</span>
+  <span class="tok-k">def</span> <span class="tok-m">on_complete</span>(status, options)
+    <span class="tok-c">EditorMailer</span>.<span class="tok-m">published</span>(options[<span class="tok-s">:id</span>], status[<span class="tok-s">:failed</span>].<span class="tok-m">zero?</span>).<span class="tok-m">deliver_later</span>
+  <span class="tok-k">end</span>
+<span class="tok-k">end</span></code></pre>
+</figure>
+
+<ul>
+  <li><code class="inline">on(:complete, ...)</code> runs when the workflow is done, whether or not a node failed.</li>
+  <li><code class="inline">on(:success, ...)</code> runs only when every node finished without failures.</li>
+  <li><code class="inline">status[:total]</code> is the number of nodes that ran. <code class="inline">status[:failed]</code> is the number of those that failed.</li>
+</ul>
+
+<h2 id="why-not-call-the-next-job-yourself"><a class="docs-anchor" href="#why-not-call-the-next-job-yourself" aria-hidden="true" tabindex="-1">#</a>Why not call the next job yourself?</h2>
+
+<p>Each job could simply call the next one with <code class="inline">perform_async</code> as its last line. A workflow does more than that:</p>
+
+<ol>
+  <li><strong>Fan-out.</strong> A job that fans out finishes as soon as it has enqueued its jobs. If it calls the next step at its
+end, that step starts while the fanned-out jobs are still running. A workflow waits for the whole node, fanned-out
+jobs included.</li>
+  <li><strong>Waiting for several jobs.</strong> When two jobs run in parallel, neither knows when the other is done, so neither can
+start the next step. A node waits for everything it depends on.</li>
+  <li><strong>Independent jobs.</strong> A job that calls the next one always starts it, so you can’t reuse that job anywhere else.
+In a workflow the jobs don’t know about each other, and the order is written in one place.</li>
+  <li><strong>Failures.</strong> A failed node stops what depends on it, and the workflow’s callback reports it. A job that calls the
+next one has to decide by itself what a failure means. And if it fails after the call, its retry enqueues the next
+job a second time.</li>
+  <li><strong>Overview.</strong> The web UI shows a workflow as one run, with the state of each node, and you get one callback when
+it’s done.</li>
+</ol>
+
+<h2 id="how-it-works"><a class="docs-anchor" href="#how-it-works" aria-hidden="true" tabindex="-1">#</a>How it works</h2>
+
+<p>A workflow is made of <a href="batches.html">batches</a>, so you can follow it on the web UI’s <strong>Batches</strong> page. For the
+<code class="inline">PublishArticleJob</code> above, the batches look like this:</p>
+
+<figure class="code-block docs-code">
+  <figcaption class="code-block__head"><span class="code-block__lang">text</span><button class="copy-btn" type="button" data-copy="7f3a9c2e01b4d856                         PublishArticleJob
+└── 7f3a9c2e01b4d856.42                  the workflow for article 42
+    ├── 7f3a9c2e01b4d856.42.fetch        a node
+    ├── 7f3a9c2e01b4d856.42.parse        another node
+    └── ..."><span data-copy-label>copy</span></button></figcaption>
+<pre><code>7f3a9c2e01b4d856                         PublishArticleJob
+└── 7f3a9c2e01b4d856.42                  the workflow for article 42
+    ├── 7f3a9c2e01b4d856.42.fetch        a node
+    ├── 7f3a9c2e01b4d856.42.parse        another node
+    └── ...</code></pre>
+</figure>
+
+<p>The top batch belongs to the job. Its id is the start of the job’s jid. Each workflow is a batch inside it, named after
+the workflow’s key. Each node is a batch inside its workflow, named after the node, created when the node starts.</p>
+
+<p>Step by step:</p>
+
+<ol>
+  <li><code class="inline">perform</code> finishes. Cosmo creates the job’s batch and one batch for each workflow.</li>
+  <li>Cosmo starts every node that waits for nothing: it creates the node’s batch and enqueues its jobs.</li>
+  <li>When all the jobs in a node are done, Cosmo starts every node that was only waiting for it.</li>
+  <li>When nothing is running and nothing more can start, the workflow is done and its callbacks run.</li>
+</ol>
+
+<p>A few things follow from this:</p>
+
+<ul>
+  <li>If the job itself is in a batch, the job’s batch sits inside it. That outer batch finishes only after all the job’s
+workflows are done.</li>
+  <li>Don’t call <code class="inline">fan_out</code> in a job that starts workflows. Both would use the job’s batch.</li>
+  <li>A node’s jobs get fixed jids, so a node started twice, by a retry or by two nodes finishing at the same moment, never
+enqueues them twice.</li>
+  <li>A workflow’s page in the web UI lists every node with its state (done, failed, running, waiting or skipped) and the
+nodes it waits for. Its summary groups the nodes that can run at the same time.</li>
+</ul>
+      </article>
+
+      <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/10-workflows.md">Edit this page on GitHub ↗</a></p>
+
+      <nav class="post-pager docs-pager" aria-label="Previous and next page">
+        <a class="pager-card" href="batches.html">
+          <span class="pager-card__label">← Previous</span>
+          <span class="pager-card__title">Batches</span>
+        </a>
+        <a class="pager-card pager-card--primary" href="chains.html">
+          <span class="pager-card__label">Next →</span>
+          <span class="pager-card__title">Chains</span>
+        </a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <p class="docs-nav__group">On this page</p>
+      <ul class="docs-toc__list">
+        <li><a href="#how-a-job-starts-a-workflow">How a job starts a workflow</a></li>
+        <li><a href="#nodes">Nodes</a></li>
+        <li><a href="#when-a-node-fails">When a node fails</a></li>
+        <li><a href="#keys">Keys</a></li>
+        <li><a href="#when-the-workflow-is-done">When the workflow is done</a></li>
+        <li><a href="#why-not-call-the-next-job-yourself">Why not call the next job yourself?</a></li>
+        <li><a href="#how-it-works">How it works</a></li>
+      </ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <span>© 2026 <a href="https://bitsbeam.com">bitsbeam</a> · cosmonats is MIT licensed</span>
+    <nav class="site-footer__links" aria-label="Footer">
+      <a href="https://github.com/bitsbeam/cosmonats">GitHub</a>
+      <a href="https://rubygems.org/gems/cosmonats">RubyGems</a>
+      <a href="../index.html">Home</a>
+    </nav>
+  </footer>
+</body>
+</html>

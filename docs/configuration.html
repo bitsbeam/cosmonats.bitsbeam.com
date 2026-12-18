@@ -55,6 +55,7 @@
           <li><a href="cron.html">Cron</a></li>
           <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
           <li><a href="batches.html">Batches</a></li>
+          <li><a href="workflows.html">Workflows</a></li>
           <li><a href="chains.html">Chains</a></li>
           <li><a href="continuations.html">Continuations</a></li>
           <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
@@ -198,6 +199,8 @@ yours. Tune them in <code class="inline">Cosmo.configure</code>:</p>
   config.dead.enabled = false        # drop jobs that give up instead of parking them
   config.scheduled.enabled = false   # no scheduled stream or scheduler: perform_in/perform_at and crons raise
   config.batches.expiry = &quot;1d&quot;       # how long batch tracking data lives (default 3d)
+  config.waits.max_wait = &quot;7d&quot;       # how long an await without timeout: waits before :timeout (default 30d)
+  config.waits.signal_ttl = &quot;7d&quot;     # how long a signal no job has read is kept (default 30d)
   config.metrics.retention = &quot;90d&quot;   # how long the Metrics tab's per-day numbers are kept (default 30d)
   config.metrics.enabled = false     # record nothing and hide the Metrics tab
 end"><span data-copy-label>copy</span></button></figcaption>
@@ -207,6 +210,8 @@ end"><span data-copy-label>copy</span></button></figcaption>
   config.<span class="tok-m">dead</span>.<span class="tok-m">enabled</span> = <span class="tok-k">false</span>        <span class="tok-cm"># drop jobs that give up instead of parking them</span>
   config.<span class="tok-m">scheduled</span>.<span class="tok-m">enabled</span> = <span class="tok-k">false</span>   <span class="tok-cm"># no scheduled stream or scheduler: perform_in/perform_at and crons raise</span>
   config.<span class="tok-m">batches</span>.<span class="tok-m">expiry</span> = <span class="tok-l">&quot;1d&quot;</span>       <span class="tok-cm"># how long batch tracking data lives (default 3d)</span>
+  config.<span class="tok-m">waits</span>.<span class="tok-m">max_wait</span> = <span class="tok-l">&quot;7d&quot;</span>       <span class="tok-cm"># how long an await without timeout: waits before :timeout (default 30d)</span>
+  config.<span class="tok-m">waits</span>.<span class="tok-m">signal_ttl</span> = <span class="tok-l">&quot;7d&quot;</span>     <span class="tok-cm"># how long a signal no job has read is kept (default 30d)</span>
   config.<span class="tok-m">metrics</span>.<span class="tok-m">retention</span> = <span class="tok-l">&quot;90d&quot;</span>   <span class="tok-cm"># how long the Metrics tab&#39;s per-day numbers are kept (default 30d)</span>
   config.<span class="tok-m">metrics</span>.<span class="tok-m">enabled</span> = <span class="tok-k">false</span>     <span class="tok-cm"># record nothing and hide the Metrics tab</span>
 <span class="tok-k">end</span></code></pre>

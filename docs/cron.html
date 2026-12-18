@@ -55,6 +55,7 @@
           <li><a href="cron.html" class="is-active" aria-current="page">Cron</a></li>
           <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
           <li><a href="batches.html">Batches</a></li>
+          <li><a href="workflows.html">Workflows</a></li>
           <li><a href="chains.html">Chains</a></li>
           <li><a href="continuations.html">Continuations</a></li>
           <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
@@ -159,6 +160,23 @@ Cosmo::API::Cron.instance.delete!(&quot;cosmo.cron.default.report_job.weekday_re
 <span class="tok-c">Cosmo</span>::<span class="tok-c">API</span>::<span class="tok-c">Cron</span>.<span class="tok-m">instance</span>.<span class="tok-m">run_now!</span>(<span class="tok-l">&quot;cosmo.cron.default.report_job.weekday_report&quot;</span>)  <span class="tok-cm"># bypass the timer</span>
 <span class="tok-c">Cosmo</span>::<span class="tok-c">API</span>::<span class="tok-c">Cron</span>.<span class="tok-m">instance</span>.<span class="tok-m">delete!</span>(<span class="tok-l">&quot;cosmo.cron.default.report_job.weekday_report&quot;</span>)   <span class="tok-cm"># stop future firings</span></code></pre>
 </figure>
+
+<h2 id="time-zones"><a class="docs-anchor" href="#time-zones" aria-hidden="true" tabindex="-1">#</a>Time zones</h2>
+
+<p><code class="inline">timezone:</code> takes an IANA name, such as <code class="inline">America/New_York</code>.</p>
+
+<p>The NATS server, not Cosmo, looks the name up, in the time zone files of the machine or container it runs on. The
+official <code class="inline">nats</code> Docker image is built from scratch and has no such files. On it, every schedule with a <code class="inline">timezone:</code>
+fails with <code class="inline">message schedules time zone is invalid</code>. Schedules without one still work.</p>
+
+<p>To fix it, use one of these:</p>
+
+<ul>
+  <li>the <code class="inline">-alpine</code> image, for example <code class="inline">nats:2.15-alpine</code>, which includes the time zone files,</li>
+  <li>the scratch image with the host’s files mounted read-only: <code class="inline">-v /usr/share/zoneinfo:/usr/share/zoneinfo:ro</code>.</li>
+</ul>
+
+<p>A NATS server running straight on a Linux or macOS machine already has them.</p>
       </article>
 
       <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/7-cron.md">Edit this page on GitHub ↗</a></p>

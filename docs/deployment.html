@@ -55,6 +55,7 @@
           <li><a href="cron.html">Cron</a></li>
           <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
           <li><a href="batches.html">Batches</a></li>
+          <li><a href="workflows.html">Workflows</a></li>
           <li><a href="chains.html">Chains</a></li>
           <li><a href="continuations.html">Continuations</a></li>
           <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
@@ -117,7 +118,7 @@ cluster {
 <figure class="code-block docs-code">
   <figcaption class="code-block__head"><span class="code-block__lang">yaml</span><button class="copy-btn" type="button" data-copy="services:
   nats:
-    image: nats:latest
+    image: nats:alpine
     command: -js -c /etc/nats/nats-server.conf
     volumes:
       - ./nats.conf:/etc/nats/nats-server.conf
@@ -132,7 +133,7 @@ cluster {
       replicas: 3"><span data-copy-label>copy</span></button></figcaption>
 <pre><code><span class="tok-s">services</span>:
   <span class="tok-s">nats</span>:
-    <span class="tok-s">image</span>: <span class="tok-l">nats:latest</span>
+    <span class="tok-s">image</span>: <span class="tok-l">nats:alpine</span>
     <span class="tok-s">command</span>: <span class="tok-l">-js -c /etc/nats/nats-server.conf</span>
     <span class="tok-s">volumes</span>:
       - <span class="tok-l">./nats.conf:/etc/nats/nats-server.conf</span>
@@ -197,7 +198,7 @@ WantedBy=<span class="tok-l">multi-user.target</span></code></pre>
 </figure>
       </article>
 
-      <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/20-deployment.md">Edit this page on GitHub ↗</a></p>
+      <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/21-deployment.md">Edit this page on GitHub ↗</a></p>
 
       <nav class="post-pager docs-pager" aria-label="Previous and next page">
         <a class="pager-card" href="cli.html">
