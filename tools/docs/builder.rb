@@ -8,7 +8,7 @@ module Docs
   # Renders cosmonats' `docs/<n>-<slug>.md` into `docs/<slug>.html`, one page per file, ordered by `<n>`.
   class Builder
     GROUPS = {
-      "Getting started" => %w[introduction installation quick-start],
+      "Getting started" => %w[introduction installation quick-start comparison],
       "Core concepts" => %w[jobs streams configuration],
       "Advanced usage" => %w[cron priority-queues-and-lanes batches workflows chains continuations
                              concurrency-limiting serializers error-handling middleware testing],

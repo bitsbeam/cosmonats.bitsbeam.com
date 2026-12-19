@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comparison — Cosmonats docs</title>
+  <meta name="description" content="How Cosmonats compares with the tools Ruby apps use for background work, each checked against its own docs, changelog and source in December 2026.">
+  <meta name="theme-color" content="#060913">
+  <link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="../assets/application.css">
+  <script src="../assets/application.js" defer></script>
+</head>
+<body class="docs-page">
+  <canvas class="starfield" data-starfield data-density="0.5" data-parallax="0.15" data-shooting-stars="false" aria-hidden="true"></canvas>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+
+  <header class="site-nav">
+    <div class="brand">
+      <a class="brand__home" href="../index.html" aria-label="Cosmonats home">
+        <img class="brand__logo" src="../assets/img/logo.svg" alt="" width="38" height="38">
+        <span class="brand__name">cosmonats</span>
+      </a>
+      <span class="brand__by">by <a href="https://bitsbeam.com/">bitsbeam</a></span>
+    </div>
+    <nav class="site-nav__links" aria-label="Primary">
+      <a class="is-active" href="introduction.html" aria-current="page">docs</a>
+      <a href="../index.html#blog">blog</a>
+      <a class="pill-link" href="https://github.com/bitsbeam/cosmonats">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <div class="docs">
+    <details class="docs-nav" open data-docs-nav>
+      <summary class="docs-nav__toggle"><span class="eyebrow">Docs</span> <span class="docs-nav__current">Comparison</span></summary>
+      <nav aria-label="Documentation">
+        <p class="docs-nav__version mono">cosmonats v0.11.0</p>
+        <p class="docs-nav__group">Getting started</p>
+        <ul class="docs-nav__list">
+          <li><a href="introduction.html">Introduction</a></li>
+          <li><a href="installation.html">Installation</a></li>
+          <li><a href="quick-start.html">Quick start</a></li>
+          <li><a href="comparison.html" class="is-active" aria-current="page">Comparison</a></li>
+        </ul>
+        <p class="docs-nav__group">Core concepts</p>
+        <ul class="docs-nav__list">
+          <li><a href="jobs.html">Jobs</a></li>
+          <li><a href="streams.html">Streams</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+        <p class="docs-nav__group">Advanced usage</p>
+        <ul class="docs-nav__list">
+          <li><a href="cron.html">Cron</a></li>
+          <li><a href="priority-queues-and-lanes.html">Priority queues and lanes</a></li>
+          <li><a href="batches.html">Batches</a></li>
+          <li><a href="workflows.html">Workflows</a></li>
+          <li><a href="chains.html">Chains</a></li>
+          <li><a href="continuations.html">Continuations</a></li>
+          <li><a href="concurrency-limiting.html">Concurrency limiting</a></li>
+          <li><a href="serializers.html">Custom serializers</a></li>
+          <li><a href="error-handling.html">Error handling</a></li>
+          <li><a href="middleware.html">Middleware</a></li>
+          <li><a href="testing.html">Testing</a></li>
+        </ul>
+        <p class="docs-nav__group">Integrations</p>
+        <ul class="docs-nav__list">
+          <li><a href="active-job.html">Active Job</a></li>
+          <li><a href="sentry.html">Sentry</a></li>
+        </ul>
+        <p class="docs-nav__group">Operations</p>
+        <ul class="docs-nav__list">
+          <li><a href="cli.html">CLI</a></li>
+          <li><a href="deployment.html">Deployment</a></li>
+          <li><a href="monitoring.html">Monitoring</a></li>
+          <li><a href="examples.html">Examples</a></li>
+          <li><a href="upgrading.html">Upgrading</a></li>
+        </ul>
+      </nav>
+    </details>
+
+    <main class="docs-main">
+      <header class="docs-header">
+        <span class="eyebrow eyebrow--orange">Getting started</span>
+        <h1 class="docs-title">Comparison</h1>
+      </header>
+
+      <article class="post-body docs-body">
+
+<p>How Cosmonats compares with the tools Ruby apps use for background work, each checked against its own docs, changelog
+and source in December 2026.</p>
+
+<p>If something here is out of date, please <a href="https://github.com/bitsbeam/cosmonats/issues" rel="noopener">open an issue</a>.</p>
+
+<div class="table-wrap"><table class="docs-table">
+  <thead>
+    <tr>
+      <th>Tool</th>
+      <th>Version</th>
+      <th>Runs on</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Cosmonats</td>
+      <td>latest</td>
+      <td>NATS JetStream 2.14+</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/sidekiq/sidekiq" rel="noopener">Sidekiq</a>, with Pro and Enterprise</td>
+      <td>8.1.8; Pro 8.1.7; Ent 8.1.2</td>
+      <td>Redis</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/rails/solid_queue" rel="noopener">Solid Queue</a>, with <a href="https://github.com/rails/mission_control-jobs" rel="noopener">Mission Control – Jobs</a></td>
+      <td>1.7.2; 1.3.1</td>
+      <td>MySQL, PostgreSQL or SQLite</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/bensheldon/good_job" rel="noopener">GoodJob</a></td>
+      <td>4.24.2</td>
+      <td>PostgreSQL</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/resque/resque" rel="noopener">Resque</a></td>
+      <td>3.2.0</td>
+      <td>Redis</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/collectiveidea/delayed_job" rel="noopener">Delayed::Job</a></td>
+      <td>4.2.0</td>
+      <td>a SQL database or MongoDB</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/que-rb/que" rel="noopener">Que</a></td>
+      <td>2.4.1</td>
+      <td>PostgreSQL</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/brandonhilkert/sucker_punch" rel="noopener">Sucker Punch</a></td>
+      <td>3.3.0</td>
+      <td>the app’s own memory</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/nesquena/backburner" rel="noopener">Backburner</a></td>
+      <td>1.9.2</td>
+      <td>beanstalkd</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/ruby-amqp/kicks" rel="noopener">Kicks</a>, formerly Sneakers</td>
+      <td>3.4.0</td>
+      <td>RabbitMQ</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/ruby-shoryuken/shoryuken" rel="noopener">Shoryuken</a></td>
+      <td>7.0.4</td>
+      <td>Amazon SQS</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/reidmorrison/rocketjob" rel="noopener">Rocket Job</a></td>
+      <td>8.0.0</td>
+      <td>MongoDB</td>
+    </tr>
+    <tr>
+      <td><a href="https://api.rubyonrails.org/classes/ActiveJob/Continuation.html" rel="noopener">Active Job continuations</a></td>
+      <td>Rails 8.1.4</td>
+      <td>any Active Job backend</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/fractaledmind/acidic_job" rel="noopener">AcidicJob</a></td>
+      <td>1.0.0.rc7</td>
+      <td>its own tables, and an Active Job backend</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/chaps-io/gush" rel="noopener">Gush</a></td>
+      <td>5.0.0</td>
+      <td>Redis, and an Active Job backend</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/temporalio/sdk-ruby" rel="noopener">Temporal</a> Ruby SDK</td>
+      <td>1.13.0</td>
+      <td>a Temporal server, or Temporal Cloud</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/karafka/karafka" rel="noopener">Karafka</a></td>
+      <td>2.6.1</td>
+      <td>Kafka</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/ruby-amqp/hutch" rel="noopener">Hutch</a></td>
+      <td>2.0.0</td>
+      <td>RabbitMQ</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>In the tables, <strong>Pro</strong> and <strong>Ent</strong> mark a feature of a paid edition, and <strong>plugin</strong> a feature that needs a separate gem.</p>
+
+<h2 id="job-queues"><a class="docs-anchor" href="#job-queues" aria-hidden="true" tabindex="-1">#</a>Job queues</h2>
+
+<div class="table-wrap"><table class="docs-table">
+  <thead>
+    <tr>
+      <th> </th>
+      <th>Cosmonats</th>
+      <th>Sidekiq</th>
+      <th>Solid Queue</th>
+      <th>GoodJob</th>
+      <th>Resque</th>
+      <th>Delayed::Job</th>
+      <th>Que</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Delayed jobs</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>plugin</td>
+      <td>yes</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Cron</td>
+      <td>yes</td>
+      <td>Ent</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>plugin</td>
+      <td>plugin, stale</td>
+      <td>plugin</td>
+    </tr>
+    <tr>
+      <td>Cron changed at runtime</td>
+      <td>yes</td>
+      <td>pause and run now</td>
+      <td>add and remove</td>
+      <td>on/off and run now</td>
+      <td>plugin</td>
+      <td>no</td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td>Retries with backoff</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>Active Job’s</td>
+      <td>Active Job’s</td>
+      <td>plugin</td>
+      <td>yes</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Dead jobs kept and retried</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>in a stale plugin</td>
+      <td>with SQL</td>
+    </tr>
+    <tr>
+      <td>Priorities</td>
+      <td>weighted queues</td>
+      <td>weighted queues</td>
+      <td>per job</td>
+      <td>per job</td>
+      <td>queue order</td>
+      <td>per job</td>
+      <td>per job</td>
+    </tr>
+    <tr>
+      <td>Concurrency limits</td>
+      <td>per class or key</td>
+      <td>Ent</td>
+      <td>per key</td>
+      <td>per key or label</td>
+      <td>plugin, stale</td>
+      <td>no</td>
+      <td>plugin</td>
+    </tr>
+    <tr>
+      <td>Unique jobs</td>
+      <td>same id within 2 min</td>
+      <td>Ent</td>
+      <td>no</td>
+      <td>through a limit of 1</td>
+      <td>plugin, stale</td>
+      <td>no</td>
+      <td>plugin</td>
+    </tr>
+    <tr>
+      <td>Batches with callbacks</td>
+      <td>yes, nested</td>
+      <td>Pro, nested</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>no</td>
+      <td>no</td>
+      <td>no</td>
+    </tr>
+    <tr>
+      <td>Pause a queue</td>
+      <td>yes</td>
+      <td>Pro</td>
+      <td>yes</td>
+      <td>yes, experimental</td>
+      <td>all workers only</td>
+      <td>no</td>
+      <td>no</td>
+    </tr>
+    <tr>
+      <td>Web UI</td>
+      <td>built in</td>
+      <td>built in, more in Pro and Ent</td>
+      <td>Mission Control</td>
+      <td>built in</td>
+      <td>built in</td>
+      <td>plugin, stale</td>
+      <td>plugin</td>
+    </tr>
+    <tr>
+      <td>Without Rails</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>no</td>
+      <td>no</td>
+      <td>yes</td>
+      <td>with ActiveSupport</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>License</td>
+      <td>MIT</td>
+      <td>LGPL-3.0; Pro and Ent paid</td>
+      <td>MIT</td>
+      <td>MIT</td>
+      <td>MIT</td>
+      <td>MIT</td>
+      <td>MIT</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>Sidekiq is the most widely used of these, with a large ecosystem. Its cron, unique jobs and concurrency limits are
+Enterprise features (from $269 a month per 100 threads), and batches and queue pausing are Pro ($995 a year).
+Cosmonats ships all of them under MIT.</p>
+
+<p>A queue in your SQL database (Solid Queue, GoodJob, Que, Delayed::Job) can do one thing a separate broker can’t: a
+job enqueued inside a database transaction only exists if the transaction commits. With Cosmonats, as with Sidekiq
+or Resque, enqueue after the commit. Active Job does that for you with <code class="inline">enqueue_after_transaction_commit</code>.</p>
+
+<h2 id="other-queues"><a class="docs-anchor" href="#other-queues" aria-hidden="true" tabindex="-1">#</a>Other queues</h2>
+
+<div class="table-wrap"><table class="docs-table">
+  <thead>
+    <tr>
+      <th> </th>
+      <th>Sucker Punch</th>
+      <th>Backburner</th>
+      <th>Kicks</th>
+      <th>Shoryuken</th>
+      <th>Rocket Job</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Jobs survive a crash</td>
+      <td>no, kept in memory</td>
+      <td>yes, with beanstalkd’s binlog</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Delayed jobs</td>
+      <td>in memory</td>
+      <td>yes</td>
+      <td>no</td>
+      <td>up to 15 minutes</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Cron</td>
+      <td>no</td>
+      <td>no</td>
+      <td>no</td>
+      <td>no</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Retries with backoff</td>
+      <td>no</td>
+      <td>yes</td>
+      <td>fixed delay</td>
+      <td>yes</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Dead jobs kept</td>
+      <td>no</td>
+      <td>buried</td>
+      <td>error queue</td>
+      <td>SQS dead-letter queue</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Web UI</td>
+      <td>no</td>
+      <td>stale project</td>
+      <td>RabbitMQ’s own</td>
+      <td>no</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Active Job continuations</td>
+      <td>no</td>
+      <td>no</td>
+      <td>no</td>
+      <td>yes</td>
+      <td>no</td>
+    </tr>
+    <tr>
+      <td>License</td>
+      <td>MIT</td>
+      <td>MIT</td>
+      <td>MIT</td>
+      <td>LGPL-3.0</td>
+      <td>Apache-2.0</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>These fit when you already run their broker. Sucker Punch runs jobs in threads of the app itself, so it needs nothing
+else, and loses queued jobs when the process stops. Rocket Job’s batches are different from the others’: one job
+whose input is split into slices, processed in parallel.</p>
+
+<h2 id="steps-waits-and-workflows"><a class="docs-anchor" href="#steps-waits-and-workflows" aria-hidden="true" tabindex="-1">#</a>Steps, waits and workflows</h2>
+
+<div class="table-wrap"><table class="docs-table">
+  <thead>
+    <tr>
+      <th> </th>
+      <th>Cosmonats</th>
+      <th>Sidekiq</th>
+      <th>Active Job continuations</th>
+      <th>AcidicJob</th>
+      <th>Gush</th>
+      <th>Temporal</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Steps that resume after a stop</td>
+      <td>yes</td>
+      <td>one cursor a job (iterable jobs)</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>no</td>
+      <td>yes, by replay</td>
+    </tr>
+    <tr>
+      <td>Values kept between steps</td>
+      <td><code class="inline">ctx</code></td>
+      <td>no</td>
+      <td>the cursor only</td>
+      <td><code class="inline">ctx</code></td>
+      <td>payloads</td>
+      <td>plain variables</td>
+    </tr>
+    <tr>
+      <td>Wait for a time without a worker</td>
+      <td>yes</td>
+      <td>no</td>
+      <td>no</td>
+      <td>by re-enqueueing by hand</td>
+      <td>a delay before a job</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Wait for a signal</td>
+      <td>yes</td>
+      <td>no</td>
+      <td>no</td>
+      <td>no</td>
+      <td>no</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Wait for the jobs a step fans out</td>
+      <td>yes</td>
+      <td>no</td>
+      <td>no</td>
+      <td>no</td>
+      <td>no</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Jobs one after another</td>
+      <td>chains</td>
+      <td>by hand, with Pro batches</td>
+      <td>no</td>
+      <td>steps of one job</td>
+      <td>yes</td>
+      <td>in code</td>
+    </tr>
+    <tr>
+      <td>A graph of jobs, branches in parallel</td>
+      <td>workflows</td>
+      <td>by hand, with Pro batches</td>
+      <td>no</td>
+      <td>no</td>
+      <td>yes</td>
+      <td>in code</td>
+    </tr>
+    <tr>
+      <td>Shown in a web UI</td>
+      <td>yes</td>
+      <td>Pro batch pages</td>
+      <td>no</td>
+      <td>no</td>
+      <td>no</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Extra infrastructure</td>
+      <td>none</td>
+      <td>none</td>
+      <td>none</td>
+      <td>its own tables</td>
+      <td>Redis and a job backend</td>
+      <td>a Temporal server</td>
+    </tr>
+    <tr>
+      <td>Without Rails</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>no</td>
+      <td>no</td>
+      <td>needs Active Job</td>
+      <td>yes</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>Cosmonats keeps steps, waits and workflows in NATS, next to the queue, so there’s nothing more to run.</p>
+
+<p>Gush passes each job’s output to the jobs that run after it. Cosmonats has no such passing between workflow nodes:
+a node’s jobs read what they need from your database.</p>
+
+<p>Temporal goes further than any of these. A workflow is ordinary Ruby code, replayed from its history, so it can
+branch on results, loop and start child workflows, while a Cosmonats workflow is a fixed graph recorded up front. In
+exchange you run a Temporal cluster or pay for Temporal Cloud, workflow code has to be deterministic, and there’s no
+Active Job adapter.</p>
+
+<p>Active Job continuations also run on Cosmonats, through its <a href="active-job.html#continuations">Active Job adapter</a>.
+<code class="inline">Cosmo::Continuable</code> takes the same <code class="inline">step</code> API and adds the waits, <code class="inline">ctx</code> and <code class="inline">fan_out</code>.</p>
+
+<h2 id="streams"><a class="docs-anchor" href="#streams" aria-hidden="true" tabindex="-1">#</a>Streams</h2>
+
+<div class="table-wrap"><table class="docs-table">
+  <thead>
+    <tr>
+      <th> </th>
+      <th>Cosmonats</th>
+      <th>Karafka</th>
+      <th>Hutch</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Runs on</td>
+      <td>NATS JetStream</td>
+      <td>Kafka</td>
+      <td>RabbitMQ</td>
+    </tr>
+    <tr>
+      <td>Replay from a point in time or offset</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>no</td>
+    </tr>
+    <tr>
+      <td>Consumers share the load</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>yes</td>
+    </tr>
+    <tr>
+      <td>Pause and resume</td>
+      <td>yes, in the web UI</td>
+      <td>in code; in the web UI with Pro</td>
+      <td>no</td>
+    </tr>
+    <tr>
+      <td>Background jobs too</td>
+      <td>yes, a full queue</td>
+      <td>an Active Job adapter; delayed jobs and cron need Pro</td>
+      <td>no</td>
+    </tr>
+    <tr>
+      <td>Web UI</td>
+      <td>built in</td>
+      <td>built in, more with Pro</td>
+      <td>no</td>
+    </tr>
+    <tr>
+      <td>License</td>
+      <td>MIT</td>
+      <td>LGPL-3.0; Pro paid</td>
+      <td>MIT</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>Karafka is the choice when your events already live in Kafka, and its ecosystem (connectors, schema registry, other
+languages) matters more than running one system for both jobs and streams. Hutch passes messages between services
+over RabbitMQ, without a job queue.</p>
+
+<h2 id="multiple-datacenters"><a class="docs-anchor" href="#multiple-datacenters" aria-hidden="true" tabindex="-1">#</a>Multiple datacenters</h2>
+
+<p>Cosmonats gets this from NATS: a stream can be replicated across servers, and leaf nodes and superclusters span
+regions with a config block. Sidekiq Pro can shard jobs across several Redis servers, and the SQL-backed queues follow
+whatever replication your database has. Karafka can talk to several Kafka clusters. Temporal replicates across regions
+on Temporal Cloud, and as an experimental feature when you host it yourself.</p>
+      </article>
+
+      <p class="docs-edit mono"><a href="https://github.com/bitsbeam/cosmonats/blob/main/docs/25-comparison.md">Edit this page on GitHub ↗</a></p>
+
+      <nav class="post-pager docs-pager" aria-label="Previous and next page">
+        <a class="pager-card" href="quick-start.html">
+          <span class="pager-card__label">← Previous</span>
+          <span class="pager-card__title">Quick start</span>
+        </a>
+        <a class="pager-card pager-card--primary" href="jobs.html">
+          <span class="pager-card__label">Next →</span>
+          <span class="pager-card__title">Jobs</span>
+        </a>
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <p class="docs-nav__group">On this page</p>
+      <ul class="docs-toc__list">
+        <li><a href="#job-queues">Job queues</a></li>
+        <li><a href="#other-queues">Other queues</a></li>
+        <li><a href="#steps-waits-and-workflows">Steps, waits and workflows</a></li>
+        <li><a href="#streams">Streams</a></li>
+        <li><a href="#multiple-datacenters">Multiple datacenters</a></li>
+      </ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <span>© 2026 <a href="https://bitsbeam.com">bitsbeam</a> · cosmonats is MIT licensed</span>
+    <nav class="site-footer__links" aria-label="Footer">
+      <a href="https://github.com/bitsbeam/cosmonats">GitHub</a>
+      <a href="https://rubygems.org/gems/cosmonats">RubyGems</a>
+      <a href="../index.html">Home</a>
+    </nav>
+  </footer>
+</body>
+</html>
